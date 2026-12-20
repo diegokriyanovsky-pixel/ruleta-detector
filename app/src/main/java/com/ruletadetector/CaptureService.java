@@ -73,22 +73,23 @@ public class CaptureService extends Service {
         int[] signature=signature(bm);
         boolean sceneChanged=previousSignature!=null && signatureDistance(previousSignature,signature)>42;
         previousSignature=signature;
-        double ba=Double.NaN,wa=Double.NaN;
+        double ba=Double.NaN,wa=Double.NaN,ballConfidence=0;
         long now=System.nanoTime();
         if(sceneChanged){
           lastBall=Double.NaN;lastWheel=Double.NaN;lastNs=0;ballRpm=0;wheelRpm=0;
         }else{
-          ba=peak(bm,cx,cy,outer*ballBand,Math.max(2,outer*.018),lastBall);
+          BallTracker.Result ball=BallTracker.detect(bm,cx,cy,outer*ballBand,Math.max(3,outer*.018),lastBall);
+          if(ball!=null){ba=ball.angle;ballConfidence=ball.confidence;}
           wa=peak(bm,cx,cy,outer*wheelBand,Math.max(2,outer*.025),lastWheel);
           if(lastNs>0){double dt=(now-lastNs)/1e9;ballRpm=update(lastBall,ba,dt,ballRpm);wheelRpm=update(lastWheel,wa,dt,wheelRpm);}
           lastBall=ba;lastWheel=wa;lastNs=now;
         }
         frames++;bm.recycle();
-        Intent out=new Intent(ACTION_DATA);out.setPackage(getPackageName());out.putExtra("sceneChanged",sceneChanged);out.putExtra("trackingValid",!sceneChanged&&!Double.isNaN(ba)&&!Double.isNaN(wa));out.putExtra("frames",frames);
+        Intent out=new Intent(ACTION_DATA);out.setPackage(getPackageName());out.putExtra("sceneChanged",sceneChanged);out.putExtra("trackingValid",!sceneChanged&&!Double.isNaN(ba)&&!Double.isNaN(wa)&&ballConfidence>=0.12);out.putExtra("ballConfidence",ballConfidence);out.putExtra("frames",frames);
         out.putExtra("ballAngle",Math.toDegrees(ba));out.putExtra("wheelAngle",Math.toDegrees(wa));out.putExtra("ballRpm",ballRpm);out.putExtra("wheelRpm",wheelRpm);sendBroadcast(out);
       }
     }catch(Exception ex){android.util.Log.w("RuletaTracker","Frame omitido",ex);}finally{if(im!=null)im.close();}
-    if(active)handler.postDelayed(this,100);
+    if(active)handler.postDelayed(this,50);
   }};
   private int[] signature(Bitmap b){
     int[] s=new int[144];int k=0;
