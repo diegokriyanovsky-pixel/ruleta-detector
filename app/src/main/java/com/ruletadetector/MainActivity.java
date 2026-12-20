@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
   private boolean running=false,overlayVisible=false;
   private String latestReport="Esperando captura";
 
-  @Override public void onCreate(Bundle b){super.onCreate(b);handler=new Handler(Looper.getMainLooper());ui();}
+  @Override public void onCreate(Bundle b){super.onCreate(b);handler=new Handler(Looper.getMainLooper());ui();registerCaptureReceiver();}
   private EditText field(LinearLayout p,String hint,String value){
     EditText e=new EditText(this);e.setSingleLine(true);e.setHint(hint);e.setText(value);
     e.setTextColor(Color.WHITE);e.setHintTextColor(Color.GRAY);p.addView(e);return e;
@@ -70,43 +70,35 @@ public class MainActivity extends Activity {
     MediaProjectionManager m=(MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE);
     startActivityForResult(m.createScreenCaptureIntent(),REQ);
   }
+  private final android.content.BroadcastReceiver captureReceiver=new android.content.BroadcastReceiver(){
+    @Override public void onReceive(Context context,Intent intent){
+      if(!CaptureService.ACTION_DATA.equals(intent.getAction()))return;
+      frames=intent.getIntExtra("frames",frames);
+      ballAngle=Math.toRadians(intent.getDoubleExtra("ballAngle",Double.NaN));
+      wheelAngle=Math.toRadians(intent.getDoubleExtra("wheelAngle",Double.NaN));
+      ballRpm=intent.getDoubleExtra("ballRpm",0);
+      wheelRpm=intent.getDoubleExtra("wheelRpm",0);
+      String out=buildReport();metrics.setText(out);latestReport=out;updateHud(out);
+    }
+  };
+  private void registerCaptureReceiver(){
+    android.content.IntentFilter f=new android.content.IntentFilter(CaptureService.ACTION_DATA);
+    if(Build.VERSION.SDK_INT>=33)registerReceiver(captureReceiver,f,Context.RECEIVER_NOT_EXPORTED);
+    else registerReceiver(captureReceiver,f);
+  }
   @Override protected void onActivityResult(int r,int c,Intent data){
     super.onActivityResult(r,c,data);if(r!=REQ)return;
     if(c!=RESULT_OK||data==null){state.setText("Permiso cancelado");return;}
+    Intent svc=new Intent(this,CaptureService.class);svc.setAction(CaptureService.ACTION_START);
+    svc.putExtra("resultCode",c);svc.putExtra("resultData",data);
+    svc.putExtra("centerX",val(cx,50));svc.putExtra("centerY",val(cy,50));
+    svc.putExtra("outerRadius",val(rad,35));svc.putExtra("ballBand",val(ballBand,94));svc.putExtra("wheelBand",val(wheelBand,78));
     try{
-      DisplayMetrics dm=new DisplayMetrics();wm.getDefaultDisplay().getRealMetrics(dm);sw=dm.widthPixels;sh=dm.heightPixels;dpi=dm.densityDpi;
-      reader=ImageReader.newInstance(sw,sh,PixelFormat.RGBA_8888,3);
-      projection=((MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE)).getMediaProjection(c,data);
-      projection.registerCallback(new MediaProjection.Callback(){@Override public void onStop(){runOnUiThread(()->stopCapture());}},handler);
-      virtualDisplay=projection.createVirtualDisplay("RuletaTracker",sw,sh,dpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,handler);
-      running=true;lastTime=0;lastBall=Double.NaN;lastWheel=Double.NaN;ballRpm=0;wheelRpm=0;ballAccel=0;frames=0;
-      state.setText("Captura activa");handler.post(loop);
-    }catch(Exception ex){state.setText("Error de captura: "+ex.getMessage());}
+      if(Build.VERSION.SDK_INT>=26)startForegroundService(svc);else startService(svc);
+      running=true;frames=0;ballRpm=0;wheelRpm=0;lastBall=Double.NaN;lastWheel=Double.NaN;
+      state.setText("Captura en servicio activo");
+    }catch(Exception ex){state.setText("No se pudo iniciar captura: "+ex.getMessage());}
   }
-  private final Runnable loop=new Runnable(){public void run(){
-    if(!running||reader==null)return;Image im=null;
-    try{
-      im=reader.acquireLatestImage();
-      if(im!=null){
-        Image.Plane pl=im.getPlanes()[0];ByteBuffer buf=pl.getBuffer();int stride=pl.getPixelStride(),row=pl.getRowStride();
-        Bitmap bm=Bitmap.createBitmap(row/stride,sh,Bitmap.Config.ARGB_8888);bm.copyPixelsFromBuffer(buf);
-        double x=sw*val(cx,50)/100.0,y=sh*val(cy,50)/100.0,R=sw*val(rad,35)/100.0;
-        double ba=peak(bm,x,y,R*val(ballBand,94)/100.0,Math.max(2,R*0.018));
-        double wa=peak(bm,x,y,R*val(wheelBand,78)/100.0,Math.max(2,R*0.025));
-        long now=System.nanoTime();
-        if(lastTime>0){double dt=(now-lastTime)/1e9;double old=ballRpm;
-          ballRpm=updateRpm(lastBall,ba,dt,ballRpm);wheelRpm=updateRpm(lastWheel,wa,dt,wheelRpm);
-          if(dt>0&&dt<1)ballAccel=0.75*ballAccel+0.25*((ballRpm-old)/dt);
-        }
-        lastBall=ba;lastWheel=wa;lastTime=now;ballAngle=ba;wheelAngle=wa;frames++;
-        bm.recycle();
-        final String out=buildReport();
-        runOnUiThread(()->{metrics.setText(out);latestReport=out;updateHud(out);});
-      }
-    }catch(Exception ex){runOnUiThread(()->state.setText("Lectura: "+ex.getMessage()));}
-    finally{if(im!=null)im.close();}
-    if(running)handler.postDelayed(this,100);
-  }};
   private String buildReport(){
     double zero=normalize(val(zeroAngle,0));
     double rel=Double.NaN;
@@ -178,11 +170,9 @@ public class MainActivity extends Activity {
   private void removeHud(){try{if(hud!=null)wm.removeView(hud);}catch(Exception ignored){}hud=null;overlayVisible=false;}
   private void refresh(String s){state.setText("Estado: "+s);}
   private void stopCapture(){
-    running=false;if(handler!=null)handler.removeCallbacks(loop);
-    if(virtualDisplay!=null){virtualDisplay.release();virtualDisplay=null;}
-    if(reader!=null){reader.close();reader=null;}
-    if(projection!=null){projection.stop();projection=null;}
+    running=false;
+    try{Intent svc=new Intent(this,CaptureService.class);svc.setAction(CaptureService.ACTION_STOP);startService(svc);}catch(Exception ignored){}
     if(state!=null)refresh("detenido");
   }
-  @Override protected void onDestroy(){stopCapture();removeHud();super.onDestroy();}
+  @Override protected void onDestroy(){stopCapture();removeHud();try{unregisterReceiver(captureReceiver);}catch(Exception ignored){}super.onDestroy();}
 }
