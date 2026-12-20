@@ -34,6 +34,7 @@ public class CaptureService extends Service {
   private int width,height,dpi,frames;
   private double cx,cy,outer,ballBand,wheelBand,lastBall=Double.NaN,lastWheel=Double.NaN,ballRpm=0,wheelRpm=0;
   private long lastNs=0;
+  private int[] previousSignature=null;
   private boolean active=false;
   @Override public void onCreate(){super.onCreate();handler=new Handler(Looper.getMainLooper());}
   @Override public int onStartCommand(Intent intent,int flags,int startId){
@@ -57,7 +58,7 @@ public class CaptureService extends Service {
       projection=((MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE)).getMediaProjection(result,data);
       projection.registerCallback(new MediaProjection.Callback(){@Override public void onStop(){stopSelf();}},handler);
       display=projection.createVirtualDisplay("RuletaTrackerCapture",width,height,dpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,handler);
-      active=true;frames=0;lastNs=0;lastBall=Double.NaN;lastWheel=Double.NaN;ballRpm=0;wheelRpm=0;handler.post(loop);
+      active=true;frames=0;lastNs=0;lastBall=Double.NaN;lastWheel=Double.NaN;ballRpm=0;wheelRpm=0;previousSignature=null;handler.post(loop);
     }catch(Exception ex){android.util.Log.e("RuletaTracker","No se pudo iniciar captura",ex);stopSelf();}
     return START_NOT_STICKY;
   }
@@ -69,19 +70,47 @@ public class CaptureService extends Service {
       if(im!=null){
         Image.Plane p=im.getPlanes()[0];ByteBuffer buf=p.getBuffer();int stride=p.getPixelStride(),row=p.getRowStride();
         Bitmap bm=Bitmap.createBitmap(row/stride,height,Bitmap.Config.ARGB_8888);bm.copyPixelsFromBuffer(buf);
-        double ba=peak(bm,cx,cy,outer*ballBand,Math.max(2,outer*.018));
-        double wa=peak(bm,cx,cy,outer*wheelBand,Math.max(2,outer*.025));
-        long now=System.nanoTime();if(lastNs>0){double dt=(now-lastNs)/1e9;ballRpm=update(lastBall,ba,dt,ballRpm);wheelRpm=update(lastWheel,wa,dt,wheelRpm);}
-        lastBall=ba;lastWheel=wa;lastNs=now;frames++;bm.recycle();
-        Intent out=new Intent(ACTION_DATA);out.setPackage(getPackageName());out.putExtra("frames",frames);
+        int[] signature=signature(bm);
+        boolean sceneChanged=previousSignature!=null && signatureDistance(previousSignature,signature)>42;
+        previousSignature=signature;
+        double ba=Double.NaN,wa=Double.NaN;
+        long now=System.nanoTime();
+        if(sceneChanged){
+          lastBall=Double.NaN;lastWheel=Double.NaN;lastNs=0;ballRpm=0;wheelRpm=0;
+        }else{
+          ba=peak(bm,cx,cy,outer*ballBand,Math.max(2,outer*.018),lastBall);
+          wa=peak(bm,cx,cy,outer*wheelBand,Math.max(2,outer*.025),lastWheel);
+          if(lastNs>0){double dt=(now-lastNs)/1e9;ballRpm=update(lastBall,ba,dt,ballRpm);wheelRpm=update(lastWheel,wa,dt,wheelRpm);}
+          lastBall=ba;lastWheel=wa;lastNs=now;
+        }
+        frames++;bm.recycle();
+        Intent out=new Intent(ACTION_DATA);out.setPackage(getPackageName());out.putExtra("sceneChanged",sceneChanged);out.putExtra("trackingValid",!sceneChanged&&!Double.isNaN(ba)&&!Double.isNaN(wa));out.putExtra("frames",frames);
         out.putExtra("ballAngle",Math.toDegrees(ba));out.putExtra("wheelAngle",Math.toDegrees(wa));out.putExtra("ballRpm",ballRpm);out.putExtra("wheelRpm",wheelRpm);sendBroadcast(out);
       }
     }catch(Exception ex){android.util.Log.w("RuletaTracker","Frame omitido",ex);}finally{if(im!=null)im.close();}
     if(active)handler.postDelayed(this,100);
   }};
-  private double peak(Bitmap b,double ox,double oy,double radius,double tolerance){
+  private int[] signature(Bitmap b){
+    int[] s=new int[144];int k=0;
+    for(int gy=0;gy<9;gy++)for(int gx=0;gx<16;gx++){
+      int x=Math.min(b.getWidth()-1,(gx*b.getWidth())/16);
+      int y=Math.min(height-1,(gy*height)/9);
+      int color=b.getPixel(x,y);s[k++]=(Color.red(color)*3+Color.green(color)*6+Color.blue(color))/10;
+    }
+    return s;
+  }
+  private int signatureDistance(int[] a,int[] b){
+    long sum=0;for(int i=0;i<a.length;i++)sum+=Math.abs(a[i]-b[i]);
+    return (int)(sum/a.length);
+  }
+  private double peak(Bitmap b,double ox,double oy,double radius,double tolerance,double previous){
     if(radius<=0)return Double.NaN;int best=-1;double bestScore=0;
-    for(int deg=0;deg<360;deg+=2){double a=Math.toRadians(deg),score=0;int n=0;
+    for(int deg=0;deg<360;deg+=2){
+      if(!Double.isNaN(previous)){
+        double delta=Math.abs(Math.atan2(Math.sin(Math.toRadians(deg)-previous),Math.cos(Math.toRadians(deg)-previous)));
+        if(delta>Math.toRadians(55))continue;
+      }
+      double a=Math.toRadians(deg),score=0;int n=0;
       for(double rr=radius-tolerance;rr<=radius+tolerance;rr+=Math.max(1,tolerance/2)){
         int x=(int)Math.round(ox+Math.cos(a)*rr),y=(int)Math.round(oy+Math.sin(a)*rr);
         if(x<0||y<0||x>=width||y>=height||x>=b.getWidth())continue;
