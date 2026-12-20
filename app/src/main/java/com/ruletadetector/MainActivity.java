@@ -3,182 +3,93 @@ package com.ruletadetector;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
-import android.media.projection.MediaProjectionManager;
-import android.os.Bundle;
-import android.view.Gravity;
-import android.view.View;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
-import android.graphics.Color;
-import android.graphics.Bitmap;
-import android.media.Image;
-import android.media.ImageReader;
+import android.graphics.*;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
+import android.media.Image;
+import android.media.ImageReader;
 import android.media.projection.MediaProjection;
-import android.os.Handler;
-import android.os.Looper;
-import android.util.DisplayMetrics;
+import android.media.projection.MediaProjectionManager;
+import android.os.*;
+import android.view.Gravity;
 import android.view.WindowManager;
+import android.util.DisplayMetrics;
+import android.widget.*;
+import java.nio.ByteBuffer;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
-    private static final int REQUEST_CAPTURE = 4102;
-    private TextView status, details;
-    private MediaProjection projection;
-    private VirtualDisplay display;
-    private ImageReader reader;
-    private Handler handler;
-    private int frames = 0;
-    private long greenPixels = 0;
-    private int screenW, screenH, density;
+  private static final int REQ=4102;
+  private MediaProjection projection;
+  private VirtualDisplay virtualDisplay;
+  private ImageReader reader;
+  private Handler handler;
+  private int sw,sh,dpi,frames=0;
+  private EditText cx,cy,rad,ballBand,wheelBand,zeroAngle;
+  private TextView state,metrics;
+  private long lastTime=0;
+  private double lastBall=Double.NaN,lastWheel=Double.NaN;
+  private double ballRpm=0,wheelRpm=0;
+  private double ballAngle=Double.NaN,wheelAngle=Double.NaN;
+  private boolean running=false;
 
-    @Override public void onCreate(Bundle state) {
-        super.onCreate(state);
-        handler = new Handler(Looper.getMainLooper());
-        buildUi();
+  @Override public void onCreate(Bundle b){super.onCreate(b);handler=new Handler(Looper.getMainLooper());ui();}
+  private EditText field(LinearLayout p,String hint,String value){
+    EditText e=new EditText(this);e.setSingleLine(true);e.setHint(hint);e.setText(value);e.setTextColor(Color.WHITE);e.setHintTextColor(Color.GRAY);p.addView(e);return e;
+  }
+  private void ui(){
+    ScrollView sc=new ScrollView(this);LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(22,24,22,24);root.setBackgroundColor(Color.rgb(12,18,27));sc.addView(root);
+    TextView h=new TextView(this);h.setText("RULETA TRACKER · LAB");h.setTextSize(24);h.setTextColor(Color.WHITE);h.setGravity(Gravity.CENTER);root.addView(h);
+    TextView desc=new TextView(this);desc.setText("Seguimiento visual experimental de ruleta europea. Ajustá el centro y los radios de la rueda en porcentaje del ancho/alto de pantalla.");desc.setTextColor(Color.LTGRAY);desc.setPadding(0,12,0,14);root.addView(desc);
+    cx=field(root,"Centro X (% ancho)","50");cy=field(root,"Centro Y (% alto)","50");rad=field(root,"Radio exterior (% ancho)","35");
+    ballBand=field(root,"Banda bola: radio relativo (%)","94");wheelBand=field(root,"Banda rueda: radio relativo (%)","78");zeroAngle=field(root,"Ángulo del cero (grados, calibrar)","0");
+    Button go=new Button(this);go.setText("INICIAR CAPTURA");root.addView(go);go.setOnClickListener(v->requestCapture());
+    Button stop=new Button(this);stop.setText("DETENER");root.addView(stop);stop.setOnClickListener(v->stopCapture());
+    state=new TextView(this);state.setTextColor(Color.GREEN);state.setTextSize(18);state.setPadding(0,18,0,10);state.setText("Estado: detenido");root.addView(state);
+    metrics=new TextView(this);metrics.setTextColor(Color.WHITE);metrics.setTextSize(15);root.addView(metrics);
+    TextView note=new TextView(this);note.setTextColor(Color.LTGRAY);note.setPadding(0,20,0,0);note.setText("La app busca máximos luminosos en dos anillos configurables y estima velocidad angular si el seguimiento es estable. La identificación de bolsillos y el número de caída requieren calibrar la geometría, el cero y el sentido de giro. Las estimaciones no predicen con certeza resultados aleatorios y no realizan apuestas.");root.addView(note);
+    setContentView(sc);refresh("Esperando autorización");
+  }
+  private double val(EditText e,double d){try{return Double.parseDouble(e.getText().toString().trim());}catch(Exception ex){return d;}}
+  private void requestCapture(){MediaProjectionManager m=(MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE);startActivityForResult(m.createScreenCaptureIntent(),REQ);}
+  @Override protected void onActivityResult(int r,int c,Intent data){super.onActivityResult(r,c,data);if(r!=REQ)return;if(c!=RESULT_OK||data==null){state.setText("Permiso cancelado");return;}
+    try{DisplayMetrics dm=new DisplayMetrics();((WindowManager)getSystemService(WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(dm);sw=dm.widthPixels;sh=dm.heightPixels;dpi=dm.densityDpi;
+      reader=ImageReader.newInstance(sw,sh,PixelFormat.RGBA_8888,2);projection=((MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE)).getMediaProjection(c,data);
+      projection.registerCallback(new MediaProjection.Callback(){@Override public void onStop(){runOnUiThread(()->stopCapture());}},handler);
+      virtualDisplay=projection.createVirtualDisplay("RuletaTracker",sw,sh,dpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,handler);
+      running=true;lastTime=0;lastBall=Double.NaN;lastWheel=Double.NaN;frames=0;state.setText("Captura activa");handler.post(loop);
+    }catch(Exception ex){state.setText("Error: "+ex.getMessage());}
+  }
+  private final Runnable loop=new Runnable(){public void run(){if(!running||reader==null)return;Image im=null;try{im=reader.acquireLatestImage();if(im!=null){Image.Plane pl=im.getPlanes()[0];ByteBuffer buf=pl.getBuffer();int stride=pl.getPixelStride(),row=pl.getRowStride();int pad=row-stride*sw;Bitmap bm=Bitmap.createBitmap(sw+pad/stride,sh,Bitmap.Config.ARGB_8888);bm.copyPixelsFromBuffer(buf);
+    double x=sw*val(cx,50)/100.0,y=sh*val(cy,50)/100.0,R=sw*val(rad,35)/100.0;
+    double ba=peak(bm,x,y,R*val(ballBand,94)/100.0,R*0.018),wa=peak(bm,x,y,R*val(wheelBand,78)/100.0,R*0.025);
+    long now=System.nanoTime();if(lastTime>0){double dt=(now-lastTime)/1e9;ballRpm=updateRpm(lastBall,ba,dt,ballRpm);wheelRpm=updateRpm(lastWheel,wa,dt,wheelRpm);}
+    lastBall=ba;lastWheel=wa;lastTime=now;ballAngle=ba;wheelAngle=wa;frames++;bm.recycle();
+    final String out=String.format(Locale.US,"Fotogramas: %d\nBola: %s\nVelocidad bola: %.1f RPM\nMarcador rueda: %s\nVelocidad rueda: %.1f RPM\nSentido: estimado por variación angular\n\nCentro configurado: %.0f%%, %.0f%% · Radio: %.0f%%",frames,angle(ba),ballRpm,angle(wa),wheelRpm,val(cx,50),val(cy,50),val(rad,35));
+    runOnUiThread(()->metrics.setText(out));
+  }}catch(Exception ignored){}finally{if(im!=null)im.close();}if(running)handler.postDelayed(this,100);}};
+  private String angle(double a){return Double.isNaN(a)?"sin objetivo estable":String.format(Locale.US,"%.1f°",Math.toDegrees(a));}
+  private double peak(Bitmap b,double cx,double cy,double radius,double tolerance){
+    if(radius<=0||tolerance<=0)return Double.NaN;int best=-1;double bestScore=0;
+    for(int deg=0;deg<360;deg+=2){double a=Math.toRadians(deg),score=0;int n=0;
+      for(double rr=radius-tolerance;rr<=radius+tolerance;rr+=Math.max(1,tolerance/2)){
+        int px=(int)Math.round(cx+Math.cos(a)*rr),py=(int)Math.round(cy+Math.sin(a)*rr);
+        if(px<0||py<0||px>=sw||py>=sh||px>=b.getWidth())continue;
+        int c=b.getPixel(px,py),red=Color.red(c),green=Color.green(c),blue=Color.blue(c);
+        int bright=(red+green+blue)/3;int saturation=Math.max(red,Math.max(green,blue))-Math.min(red,Math.min(green,blue));
+        score+=Math.max(0,bright-95)*(1.0-Math.min(1,saturation/255.0));n++;
+      }
+      if(n>0){score/=n;if(score>bestScore){bestScore=score;best=deg;}}
     }
-
-    private void buildUi() {
-        ScrollView scroll = new ScrollView(this);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(24, 28, 24, 24);
-        root.setBackgroundColor(Color.rgb(14, 20, 29));
-        scroll.addView(root);
-
-        TextView title = new TextView(this);
-        title.setText("RULETA TRACKER");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(26);
-        title.setGravity(Gravity.CENTER);
-        root.addView(title);
-
-        TextView intro = new TextView(this);
-        intro.setText("Prototipo de análisis visual en pantalla\nRuleta europea · seguimiento experimental");
-        intro.setTextColor(Color.LTGRAY);
-        intro.setTextSize(15);
-        intro.setGravity(Gravity.CENTER);
-        intro.setPadding(0, 12, 0, 24);
-        root.addView(intro);
-
-        Button start = new Button(this);
-        start.setText("INICIAR CAPTURA DE PANTALLA");
-        root.addView(start);
-        start.setOnClickListener(v -> requestCapture());
-
-        Button stop = new Button(this);
-        stop.setText("DETENER CAPTURA");
-        root.addView(stop);
-        stop.setOnClickListener(v -> stopCapture());
-
-        status = new TextView(this);
-        status.setTextColor(Color.rgb(100, 230, 150));
-        status.setTextSize(19);
-        status.setPadding(0, 24, 0, 10);
-        status.setText("Estado: esperando autorización");
-        root.addView(status);
-
-        details = new TextView(this);
-        details.setTextColor(Color.WHITE);
-        details.setTextSize(15);
-        details.setText("Fotogramas analizados: 0\nSeñal verde: sin datos\n\nEsta versión comprueba la captura de pantalla y busca píxeles verdes. No calcula todavía RPM reales ni predice el bolsillo de caída.");
-        root.addView(details);
-
-        TextView warning = new TextView(this);
-        warning.setTextColor(Color.LTGRAY);
-        warning.setTextSize(13);
-        warning.setPadding(0, 28, 0, 0);
-        warning.setText("Usalo solo como herramienta experimental. La ruleta es aleatoria y ninguna estimación garantiza resultados. No realiza apuestas.");
-        root.addView(warning);
-        setContentView(scroll);
-    }
-
-    private void requestCapture() {
-        MediaProjectionManager manager = (MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE);
-        startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_CAPTURE);
-    }
-
-    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQUEST_CAPTURE && resultCode == Activity.RESULT_OK && data != null) {
-            try {
-                DisplayMetrics metrics = new DisplayMetrics();
-                WindowManager wm = (WindowManager)getSystemService(WINDOW_SERVICE);
-                wm.getDefaultDisplay().getRealMetrics(metrics);
-                screenW = metrics.widthPixels;
-                screenH = metrics.heightPixels;
-                density = metrics.densityDpi;
-                reader = ImageReader.newInstance(screenW, screenH, android.graphics.PixelFormat.RGBA_8888, 2);
-                projection = ((MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE)).getMediaProjection(resultCode, data);
-                projection.registerCallback(new MediaProjection.Callback() {
-                    @Override public void onStop() { runOnUiThread(() -> stopCapture()); }
-                }, handler);
-                display = projection.createVirtualDisplay("RuletaTracker", screenW, screenH, density,
-                        DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.getSurface(), null, handler);
-                status.setText("Estado: captura activa");
-                handler.post(analyzer);
-            } catch (Exception e) {
-                status.setText("Error al iniciar: " + e.getMessage());
-            }
-        } else {
-            status.setText("Estado: permiso de captura cancelado");
-        }
-    }
-
-    private final Runnable analyzer = new Runnable() {
-        @Override public void run() {
-            if (reader == null) return;
-            Image image = null;
-            try {
-                image = reader.acquireLatestImage();
-                if (image != null) {
-                    Image.Plane plane = image.getPlanes()[0];
-                    java.nio.ByteBuffer buffer = plane.getBuffer();
-                    int pixelStride = plane.getPixelStride();
-                    int rowStride = plane.getRowStride();
-                    int rowPadding = rowStride - pixelStride * screenW;
-                    Bitmap bitmap = Bitmap.createBitmap(screenW + rowPadding / pixelStride, screenH, Bitmap.Config.ARGB_8888);
-                    bitmap.copyPixelsFromBuffer(buffer);
-                    int step = 8;
-                    long green = 0, sampled = 0;
-                    for (int y = 0; y < screenH; y += step) {
-                        for (int x = 0; x < screenW; x += step) {
-                            int c = bitmap.getPixel(x, y);
-                            int r = Color.red(c), g = Color.green(c), b = Color.blue(c);
-                            if (g > 90 && g > r * 1.35 && g > b * 1.20) green++;
-                            sampled++;
-                        }
-                    }
-                    bitmap.recycle();
-                    frames++;
-                    greenPixels = green;
-                    final long gCount = green;
-                    final long total = sampled;
-                    runOnUiThread(() -> details.setText("Fotogramas analizados: " + frames +
-                            "\nMuestra verde: " + gCount + " / " + total +
-                            "\nPorcentaje verde: " + String.format(java.util.Locale.US, "%.2f", total == 0 ? 0 : 100.0*gCount/total) +
-                            "%\n\nLa señal verde detecta color en toda la pantalla; todavía no identifica el cero de la rueda ni calcula RPM."));
-                }
-            } catch (Exception ignored) {
-            } finally {
-                if (image != null) image.close();
-            }
-            if (projection != null) handler.postDelayed(this, 120);
-        }
-    };
-
-    private void stopCapture() {
-        if (handler != null) handler.removeCallbacks(analyzer);
-        if (display != null) { display.release(); display = null; }
-        if (reader != null) { reader.close(); reader = null; }
-        if (projection != null) { projection.stop(); projection = null; }
-        if (status != null) status.setText("Estado: captura detenida");
-    }
-
-    @Override protected void onDestroy() {
-        stopCapture();
-        super.onDestroy();
-    }
+    return best<0||bestScore<12?Double.NaN:Math.toRadians(best);
+  }
+  private double updateRpm(double prev,double curr,double dt,double smooth){
+    if(Double.isNaN(prev)||Double.isNaN(curr)||dt<=0)return smooth;
+    double d=curr-prev;while(d>Math.PI)d-=2*Math.PI;while(d< -Math.PI)d+=2*Math.PI;
+    double rpm=d/dt*60/(2*Math.PI);if(Math.abs(rpm)>300)return smooth;
+    return smooth==0?rpm:smooth*0.65+rpm*0.35;
+  }
+  private void refresh(String s){state.setText("Estado: "+s);}
+  private void stopCapture(){running=false;if(handler!=null)handler.removeCallbacks(loop);if(virtualDisplay!=null){virtualDisplay.release();virtualDisplay=null;}if(reader!=null){reader.close();reader=null;}if(projection!=null){projection.stop();projection=null;}if(state!=null)refresh("detenido");}
+  @Override protected void onDestroy(){stopCapture();super.onDestroy();}
 }
