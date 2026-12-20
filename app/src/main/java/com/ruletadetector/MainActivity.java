@@ -119,7 +119,13 @@ public class MainActivity extends Activity {
       int ix=((int)Math.round(rel/360.0*37))%37;
       number=Integer.toString(EUROPEAN[ix])+" (referencia angular, no bolsillo confirmado)";
     }
-    String forecast="Sin datos suficientes";\n    if(trackingValid&&!Double.isNaN(rel)&&betMillisRemaining>0){\n      double t=betMillisRemaining/1000.0;\n      double projected=normalize(rel+(ballRpm-wheelRpm)*6.0*t+0.5*ballAccel*6.0*t*t);\n      int pi=((int)Math.round(projected/360.0*37))%37;\n      forecast="CENTRO: "+EUROPEAN[pi]+" | VECINOS: "+EUROPEAN[(pi+36)%37]+", "+EUROPEAN[(pi+35)%37]+" · "+EUROPEAN[(pi+1)%37]+", "+EUROPEAN[(pi+2)%37]+" (estimación experimental)";\n    }
+    String forecast="Sin datos suficientes";
+    if(trackingValid&&!Double.isNaN(rel)&&betMillisRemaining>0){
+      double t=betMillisRemaining/1000.0;
+      double projected=normalize(rel+(ballRpm-wheelRpm)*6.0*t+0.5*ballAccel*6.0*t*t);
+      int pi=((int)Math.round(projected/360.0*37))%37;
+      forecast="CENTRO: "+EUROPEAN[pi]+" | VECINOS: "+EUROPEAN[(pi+36)%37]+", "+EUROPEAN[(pi+35)%37]+" · "+EUROPEAN[(pi+1)%37]+", "+EUROPEAN[(pi+2)%37]+" (estimación experimental)";
+    }
     return String.format(Locale.US,
       "Fotogramas: %d\\nBola: %s | %.1f RPM\\nDesaceleración medida: %.1f RPM/s\\nRueda: %s | %.1f RPM\\nVelocidad angular relativa: %.1f RPM\\nÁngulo relativo a referencia: %s\\nReferencia de bolsillo: %s\\nSeguimiento: %s | confianza visual: %.0f%%\\nPredicción de caída: %s\\n\\nCentro: %.0f%%, %.0f%% · Radio: %.0f%%",
       frames,angle(ballAngle),ballRpm,ballAccel,angle(wheelAngle),wheelRpm,ballRpm-wheelRpm,
