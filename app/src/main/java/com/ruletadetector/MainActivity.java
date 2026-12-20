@@ -128,7 +128,7 @@ public class MainActivity extends Activity {
       forecast=Integer.toString(EUROPEAN[ix])+" · sector estimado ±2 bolsillos";
     }
     return String.format(Locale.US,
-      "Fotogramas: %d\nBola: %s | %.1f RPM\nRueda: %s | %.1f RPM\nVelocidad angular relativa: %.1f RPM\nÁngulo relativo al cero: %s\nBolsillo bajo la referencia angular: %s\nEstado de seguimiento: %s\nEstimación experimental de caída: %s\n\nCentro: %.0f%%, %.0f%% · Radio: %.0f%%",
+      "Fotogramas: %d\nBola: %s | %.1f RPM\nRueda: %s | %.1f RPM\nVelocidad angular relativa: %.1f RPM\nÁngulo relativo al cero: %s\nBolsillo bajo la referencia angular: %s\nEstado de seguimiento: %s | confianza visual: %.0f%%\nEstimación experimental de caída: %s\n\nCentro: %.0f%%, %.0f%% · Radio: %.0f%%",
       frames,angle(ballAngle),ballRpm,angle(wheelAngle),wheelRpm,ballRpm-wheelRpm,
       Double.isNaN(rel)?"sin lectura":String.format(Locale.US,"%.1f°",rel),number,trackingValid?"objeto luminoso seguido (no confirmado como bola)":"sin seguimiento fiable",ballConfidence*100,forecast,
       val(cx,50),val(cy,50),val(rad,35));
@@ -177,7 +177,7 @@ public class MainActivity extends Activity {
       wm.addView(hudLayer,hudParams);overlayVisible=true;laser.setTracking(ballAngle,trackingValid);
     }catch(Exception e){Toast.makeText(this,"No se pudo activar el HUD: "+e.getMessage(),Toast.LENGTH_LONG).show();}
   }
-  private void updateHud(String report){if(overlayVisible&&hud!=null)hud.setText("RULETA TRACKER\n"+report);}
+  private void updateHud(String report){if(overlayVisible&&hud!=null){hud.setText("RULETA TRACKER\n"+report);if(laser!=null)laser.setTracking(ballAngle,trackingValid);}}
   private void removeHud(){try{if(hudLayer!=null)wm.removeView(hudLayer);}catch(Exception ignored){}hud=null;laser=null;hudLayer=null;overlayVisible=false;}
   private class LaserView extends View {
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
