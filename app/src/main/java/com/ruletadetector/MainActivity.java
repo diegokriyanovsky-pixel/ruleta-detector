@@ -87,6 +87,7 @@ public class MainActivity extends Activity {
       ballAngle=Math.toRadians(intent.getDoubleExtra("ballAngle",Double.NaN));
       wheelAngle=Math.toRadians(intent.getDoubleExtra("wheelAngle",Double.NaN));
       ballConfidence=intent.getDoubleExtra("ballConfidence",0);
+      ballAccel=intent.getDoubleExtra("ballAccel",0);
       ballRpm=intent.getDoubleExtra("ballRpm",0);
       wheelRpm=intent.getDoubleExtra("wheelRpm",0);
       String out=buildReport();if(sceneChanged)out="CAMBIO DE CÁMARA: recalibrando...\\n"+out;metrics.setText(out);latestReport=out;updateHud(out);
@@ -132,6 +133,23 @@ public class MainActivity extends Activity {
       Double.isNaN(rel)?"sin lectura":String.format(Locale.US,"%.1f°",rel),number,
       trackingValid?"objeto luminoso seguido (no confirmado como bola)":"sin seguimiento fiable",
       ballConfidence*100,forecast,val(cx,50),val(cy,50),val(rad,35));
+  }
+  private void startBetClock(){
+    if(betTimer!=null)betTimer.cancel();
+    betMillisRemaining=10000;
+    if(metrics!=null){latestReport=buildReport();metrics.setText(latestReport);updateHud(latestReport);}
+    betTimer=new CountDownTimer(10000,100){
+      @Override public void onTick(long millis){
+        betMillisRemaining=millis;
+        if(betClock!=null)betClock.setText(String.format(Locale.US,"Apuestas: %.1f s",millis/1000.0));
+        if(metrics!=null){latestReport=buildReport();metrics.setText(latestReport);updateHud(latestReport);}
+      }
+      @Override public void onFinish(){
+        betMillisRemaining=0;
+        if(betClock!=null)betClock.setText("APUESTAS CERRADAS");
+        if(metrics!=null){latestReport=buildReport();metrics.setText(latestReport);updateHud(latestReport);}
+      }
+    }.start();
   }
   private double normalize(double d){d%=360;if(d<0)d+=360;return d;}
   private String angle(double a){return Double.isNaN(a)?"sin objetivo estable":String.format(Locale.US,"%.1f°",normalize(Math.toDegrees(a)));}
