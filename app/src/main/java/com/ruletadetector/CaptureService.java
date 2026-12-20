@@ -32,7 +32,7 @@ public class CaptureService extends Service {
   private ImageReader reader;
   private Handler handler;
   private int width,height,dpi,frames;
-  private double cx,cy,outer,ballBand,wheelBand,lastBall=Double.NaN,lastWheel=Double.NaN,ballRpm=0,wheelRpm=0;
+  private double cx,cy,outer,ballBand,wheelBand,lastBall=Double.NaN,lastWheel=Double.NaN,ballRpm=0,wheelRpm=0,ballAccel=0,previousBallRpm=0;
   private long lastNs=0;
   private int[] previousSignature=null;
   private boolean active=false;
@@ -58,7 +58,7 @@ public class CaptureService extends Service {
       projection=((MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE)).getMediaProjection(result,data);
       projection.registerCallback(new MediaProjection.Callback(){@Override public void onStop(){stopSelf();}},handler);
       display=projection.createVirtualDisplay("RuletaTrackerCapture",width,height,dpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,handler);
-      active=true;frames=0;lastNs=0;lastBall=Double.NaN;lastWheel=Double.NaN;ballRpm=0;wheelRpm=0;previousSignature=null;handler.post(loop);
+      active=true;frames=0;lastNs=0;lastBall=Double.NaN;lastWheel=Double.NaN;ballRpm=0;wheelRpm=0;ballAccel=0;previousBallRpm=0;previousSignature=null;handler.post(loop);
     }catch(Exception ex){android.util.Log.e("RuletaTracker","No se pudo iniciar captura",ex);stopSelf();}
     return START_NOT_STICKY;
   }
@@ -76,17 +76,17 @@ public class CaptureService extends Service {
         double ba=Double.NaN,wa=Double.NaN,ballConfidence=0;
         long now=System.nanoTime();
         if(sceneChanged){
-          lastBall=Double.NaN;lastWheel=Double.NaN;lastNs=0;ballRpm=0;wheelRpm=0;
+          lastBall=Double.NaN;lastWheel=Double.NaN;lastNs=0;ballRpm=0;wheelRpm=0;ballAccel=0;
         }else{
           BallTracker.Result ball=BallTracker.detect(bm,cx,cy,outer*ballBand,Math.max(3,outer*.018),lastBall);
           if(ball!=null){ba=ball.angle;ballConfidence=ball.confidence;}
           wa=peak(bm,cx,cy,outer*wheelBand,Math.max(2,outer*.025),lastWheel);
-          if(lastNs>0){double dt=(now-lastNs)/1e9;ballRpm=update(lastBall,ba,dt,ballRpm);wheelRpm=update(lastWheel,wa,dt,wheelRpm);}
+          if(lastNs>0){double dt=(now-lastNs)/1e9;previousBallRpm=ballRpm;ballRpm=update(lastBall,ba,dt,ballRpm);wheelRpm=update(lastWheel,wa,dt,wheelRpm);if(dt>0&&dt<1.0&&!Double.isNaN(ba)&&!Double.isNaN(lastBall))ballAccel=(ballRpm-previousBallRpm)/dt;}
           lastBall=ba;lastWheel=wa;lastNs=now;
         }
         frames++;bm.recycle();
         Intent out=new Intent(ACTION_DATA);out.setPackage(getPackageName());out.putExtra("sceneChanged",sceneChanged);out.putExtra("trackingValid",!sceneChanged&&!Double.isNaN(ba)&&!Double.isNaN(wa)&&ballConfidence>=0.12);out.putExtra("ballConfidence",ballConfidence);out.putExtra("frames",frames);
-        out.putExtra("ballAngle",Math.toDegrees(ba));out.putExtra("wheelAngle",Math.toDegrees(wa));out.putExtra("ballRpm",ballRpm);out.putExtra("wheelRpm",wheelRpm);sendBroadcast(out);
+        out.putExtra("ballAngle",Math.toDegrees(ba));out.putExtra("wheelAngle",Math.toDegrees(wa));out.putExtra("ballRpm",ballRpm);out.putExtra("wheelRpm",wheelRpm);out.putExtra("ballAccel",ballAccel);sendBroadcast(out);
       }
     }catch(Exception ex){android.util.Log.w("RuletaTracker","Frame omitido",ex);}finally{if(im!=null)im.close();}
     if(active)handler.postDelayed(this,50);
