@@ -110,29 +110,18 @@ public class MainActivity extends Activity {
     double zero=normalize(val(zeroAngle,0));
     double rel=Double.NaN;
     if(!Double.isNaN(ballAngle)&&!Double.isNaN(wheelAngle))rel=normalize(Math.toDegrees(ballAngle-wheelAngle)-zero);
-    int pocket=-1;String number="Sin lectura";
-    if(!Double.isNaN(rel)){int ix=((int)Math.round(rel/360.0*37))%37;pocket=EUROPEAN[ix];number=Integer.toString(pocket)+" (orientación no calibrada)";}
-    double factor=Math.max(0.90,Math.min(0.999,val(dropFactor,0.985)));
-    // A deliberately rough short-horizon extrapolation; it is not a calibrated physical model.
-    double projected=Double.NaN;
-    if(trackingValid&&!Double.isNaN(rel)&&Math.abs(ballRpm)>1){
-      double predictedBall=ballRpm;double predictedWheel=wheelRpm;double angle=rel;
-      for(int i=0;i<80;i++){
-        predictedBall*=factor;predictedWheel*=0.9995;
-        angle=normalize(angle+(predictedBall-predictedWheel)*6.0/60.0);
-      }
-      projected=angle;
+    String number="Sin lectura";
+    if(!Double.isNaN(rel)){
+      int ix=((int)Math.round(rel/360.0*37))%37;
+      number=Integer.toString(EUROPEAN[ix])+" (referencia angular, no bolsillo confirmado)";
     }
-    String forecast="No disponible";
-    if(!Double.isNaN(projected)){
-      int ix=((int)Math.round(projected/360.0*37))%37;
-      forecast=Integer.toString(EUROPEAN[ix])+" · sector estimado ±2 bolsillos";
-    }
+    String forecast="No disponible: faltan calibración física y validación con video real";
     return String.format(Locale.US,
-      "Fotogramas: %d\nBola: %s | %.1f RPM\nRueda: %s | %.1f RPM\nVelocidad angular relativa: %.1f RPM\nÁngulo relativo al cero: %s\nBolsillo bajo la referencia angular: %s\nEstado de seguimiento: %s | confianza visual: %.0f%%\nEstimación experimental de caída: %s\n\nCentro: %.0f%%, %.0f%% · Radio: %.0f%%",
+      "Fotogramas: %d\\nBola: %s | %.1f RPM\\nDesaceleración medida: %.1f RPM/s\\nRueda: %s | %.1f RPM\\nVelocidad angular relativa: %.1f RPM\\nÁngulo relativo a referencia: %s\\nReferencia de bolsillo: %s\\nSeguimiento: %s | confianza visual: %.0f%%\\nPredicción de caída: %s\\n\\nCentro: %.0f%%, %.0f%% · Radio: %.0f%%",
       frames,angle(ballAngle),ballRpm,ballAccel,angle(wheelAngle),wheelRpm,ballRpm-wheelRpm,
-      Double.isNaN(rel)?"sin lectura":String.format(Locale.US,"%.1f°",rel),number,trackingValid?"objeto luminoso seguido (no confirmado como bola)":"sin seguimiento fiable",ballConfidence*100,forecast,
-      val(cx,50),val(cy,50),val(rad,35));
+      Double.isNaN(rel)?"sin lectura":String.format(Locale.US,"%.1f°",rel),number,
+      trackingValid?"objeto luminoso seguido (no confirmado como bola)":"sin seguimiento fiable",
+      ballConfidence*100,forecast,val(cx,50),val(cy,50),val(rad,35));
   }
   private double normalize(double d){d%=360;if(d<0)d+=360;return d;}
   private String angle(double a){return Double.isNaN(a)?"sin objetivo estable":String.format(Locale.US,"%.1f°",normalize(Math.toDegrees(a)));}
