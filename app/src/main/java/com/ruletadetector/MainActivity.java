@@ -15,6 +15,8 @@ import android.media.projection.MediaProjectionManager;
 import android.os.*;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
 import android.view.WindowManager;
 import android.util.DisplayMetrics;
 import android.widget.*;
@@ -34,6 +36,8 @@ public class MainActivity extends Activity {
   private TextView state,metrics;
   private WindowManager wm;
   private TextView hud;
+  private FrameLayout hudLayer;
+  private LaserView laser;
   private WindowManager.LayoutParams hudParams;
   private long lastTime=0;
   private double lastBall=Double.NaN,lastWheel=Double.NaN;
@@ -50,7 +54,7 @@ public class MainActivity extends Activity {
   private void ui(){
     ScrollView sc=new ScrollView(this);LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(22,24,22,24);root.setBackgroundColor(Color.rgb(12,18,27));sc.addView(root);
     TextView h=new TextView(this);h.setText("RULETA TRACKER · EXPERIMENTAL");h.setTextSize(23);h.setTextColor(Color.WHITE);h.setGravity(Gravity.CENTER);root.addView(h);
-    TextView desc=new TextView(this);desc.setText("Ruleta europea · calibración visual. Abrí la mesa en pantalla completa y ajustá el centro y los anillos antes de iniciar.");desc.setTextColor(Color.LTGRAY);desc.setPadding(0,12,0,14);root.addView(desc);
+    TextView desc=new TextView(this);desc.setText("Prototipo experimental para ruleta europea. Adaptación pendiente de validar con Roulette Monaco de Pragmatic Play.");desc.setTextColor(Color.LTGRAY);desc.setPadding(0,12,0,14);root.addView(desc);
     cx=field(root,"Centro X (% ancho)","50");cy=field(root,"Centro Y (% alto)","50");rad=field(root,"Radio exterior (% ancho)","35");
     ballBand=field(root,"Anillo de bola (% del radio)","94");wheelBand=field(root,"Anillo de rueda (% del radio)","78");
     zeroAngle=field(root,"Ángulo del bolsillo CERO (grados)","0");
@@ -62,7 +66,7 @@ public class MainActivity extends Activity {
     Button overlayButton=new Button(this);overlayButton.setText("ACTIVAR HUD FLOTANTE");root.addView(overlayButton);overlayButton.setOnClickListener(v->toggleOverlay());
     state=new TextView(this);state.setTextColor(Color.GREEN);state.setTextSize(18);state.setPadding(0,18,0,10);state.setText("Estado: detenido");root.addView(state);
     metrics=new TextView(this);metrics.setTextColor(Color.WHITE);metrics.setTextSize(15);root.addView(metrics);
-    TextView note=new TextView(this);note.setTextColor(Color.LTGRAY);note.setPadding(0,20,0,0);note.setText("IMPORTANTE: los ángulos se extraen del máximo luminoso de cada anillo; no equivalen todavía a una detección certificada de la bola ni de cada bolsillo. El sector y el número son una extrapolación experimental, no una predicción fiable. No realiza apuestas.");root.addView(note);
+    TextView note=new TextView(this);note.setTextColor(Color.LTGRAY);note.setPadding(0,20,0,0);note.setText("IMPORTANTE: el marcador láser muestra el ángulo del máximo luminoso detectado, no una identificación confirmada de la bola. La estimación de caída no está validada y no debe usarse para apostar.");root.addView(note);
     setContentView(sc);wm=(WindowManager)getSystemService(WINDOW_SERVICE);refresh("detenido");
   }
   private double val(EditText e,double d){try{return Double.parseDouble(e.getText().toString().trim().replace(',','.'));}catch(Exception ex){return d;}}
@@ -159,17 +163,38 @@ public class MainActivity extends Activity {
       startActivity(i);Toast.makeText(this,"Autorizá mostrar sobre otras apps y volvé para activar el HUD.",Toast.LENGTH_LONG).show();return;
     }
     try{
-      hud=new TextView(this);hud.setTextColor(Color.WHITE);hud.setTextSize(13);hud.setPadding(18,14,18,14);
-      hud.setBackgroundColor(0xDD101820);hud.setText("RULETA TRACKER\n"+latestReport);
+      hudLayer=new FrameLayout(this);
+      laser=new LaserView(this);
+      hudLayer.addView(laser,new FrameLayout.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT));
+      hud=new TextView(this);hud.setTextColor(Color.WHITE);hud.setTextSize(12);hud.setPadding(14,10,14,10);
+      hud.setBackgroundColor(0xDD101820);hud.setText("RULETA TRACKER · EXPERIMENTAL\\n"+latestReport);
+      FrameLayout.LayoutParams panel=new FrameLayout.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,Gravity.TOP|Gravity.END);
+      panel.setMargins(8,90,8,8);hudLayer.addView(hud,panel);
       int type=Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE;
-      hudParams=new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,type,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
-      hudParams.gravity=Gravity.TOP|Gravity.END;hudParams.x=12;hudParams.y=100;
-      wm.addView(hud,hudParams);overlayVisible=true;
+      hudParams=new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT,type,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN|WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,PixelFormat.TRANSLUCENT);
+      hudParams.gravity=Gravity.TOP|Gravity.START;
+      wm.addView(hudLayer,hudParams);overlayVisible=true;laser.setTracking(ballAngle,trackingValid);
     }catch(Exception e){Toast.makeText(this,"No se pudo activar el HUD: "+e.getMessage(),Toast.LENGTH_LONG).show();}
   }
   private void updateHud(String report){if(overlayVisible&&hud!=null)hud.setText("RULETA TRACKER\n"+report);}
-  private void removeHud(){try{if(hud!=null)wm.removeView(hud);}catch(Exception ignored){}hud=null;overlayVisible=false;}
+  private void removeHud(){try{if(hudLayer!=null)wm.removeView(hudLayer);}catch(Exception ignored){}hud=null;laser=null;hudLayer=null;overlayVisible=false;}
+  private class LaserView extends View {
+    private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private double angle=Double.NaN;private boolean valid=false;
+    LaserView(Context c){super(c);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+    void setTracking(double a,boolean v){angle=a;valid=v;invalidate();}
+    @Override protected void onDraw(Canvas c){
+      super.onDraw(c);if(!valid||Double.isNaN(angle))return;
+      double centerX=getWidth()*val(cx,50)/100.0,centerY=getHeight()*val(cy,50)/100.0;
+      double radius=getWidth()*val(rad,35)/100.0*val(ballBand,94)/100.0;
+      double x=centerX+Math.cos(angle)*radius,y=centerY+Math.sin(angle)*radius;
+      p.setColor(0xFFFFD54F);p.setStrokeWidth(3f);p.setStyle(Paint.Style.STROKE);
+      c.drawLine((float)centerX,(float)centerY,(float)x,(float)y,p);
+      p.setColor(0xFFFF5252);p.setStyle(Paint.Style.FILL);c.drawCircle((float)x,(float)y,10f,p);
+      p.setColor(0xAAFFFFFF);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2f);c.drawCircle((float)x,(float)y,15f,p);
+    }
+  }
   private void refresh(String s){state.setText("Estado: "+s);}
   private void stopCapture(){
     running=false;
