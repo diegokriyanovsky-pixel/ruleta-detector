@@ -19,7 +19,7 @@ import java.nio.ByteBuffer;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
-  private static final int REQ=4102;
+  private static final int REQ=4102; // Build de seguimiento angular experimental
   private MediaProjection projection;
   private VirtualDisplay virtualDisplay;
   private ImageReader reader;
