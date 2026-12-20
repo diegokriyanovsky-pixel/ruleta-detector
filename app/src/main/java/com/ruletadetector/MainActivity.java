@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
   private long lastTime=0;
   private double lastBall=Double.NaN,lastWheel=Double.NaN;
   private double ballRpm=0,wheelRpm=0,ballAngle=Double.NaN,wheelAngle=Double.NaN;
-  private double ballAccel=0;
+  private double ballAccel=0,ballConfidence=0;
   private boolean running=false,overlayVisible=false,trackingValid=false;
   private String latestReport="Esperando captura";
 
@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
   private void ui(){
     ScrollView sc=new ScrollView(this);LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(22,24,22,24);root.setBackgroundColor(Color.rgb(12,18,27));sc.addView(root);
     TextView h=new TextView(this);h.setText("RULETA TRACKER · EXPERIMENTAL");h.setTextSize(23);h.setTextColor(Color.WHITE);h.setGravity(Gravity.CENTER);root.addView(h);
-    TextView desc=new TextView(this);desc.setText("Prototipo experimental para ruleta europea. Adaptación pendiente de validar con Roulette Monaco de Pragmatic Play.");desc.setTextColor(Color.LTGRAY);desc.setPadding(0,12,0,14);root.addView(desc);
+    TextView desc=new TextView(this);desc.setText("Prototipo experimental para Roulette 3 - Macao de Pragmatic Play. Seguimiento visual de bola en desarrollo; requiere calibración y pruebas reales.");desc.setTextColor(Color.LTGRAY);desc.setPadding(0,12,0,14);root.addView(desc);
     cx=field(root,"Centro X (% ancho)","50");cy=field(root,"Centro Y (% alto)","50");rad=field(root,"Radio exterior (% ancho)","35");
     ballBand=field(root,"Anillo de bola (% del radio)","94");wheelBand=field(root,"Anillo de rueda (% del radio)","78");
     zeroAngle=field(root,"Ángulo del bolsillo CERO (grados)","0");
@@ -82,7 +82,7 @@ public class MainActivity extends Activity {
       boolean sceneChanged=intent.getBooleanExtra("sceneChanged",false);
       ballAngle=Math.toRadians(intent.getDoubleExtra("ballAngle",Double.NaN));
       wheelAngle=Math.toRadians(intent.getDoubleExtra("wheelAngle",Double.NaN));
-      ballRpm=intent.getDoubleExtra("ballRpm",0);
+      ballConfidence=intent.getDoubleExtra("ballConfidence",0);\n      ballRpm=intent.getDoubleExtra("ballRpm",0);
       wheelRpm=intent.getDoubleExtra("wheelRpm",0);
       String out=buildReport();if(sceneChanged)out="CAMBIO DE CÁMARA: recalibrando...\\n"+out;metrics.setText(out);latestReport=out;updateHud(out);
     }
@@ -130,7 +130,7 @@ public class MainActivity extends Activity {
     return String.format(Locale.US,
       "Fotogramas: %d\nBola: %s | %.1f RPM\nRueda: %s | %.1f RPM\nVelocidad angular relativa: %.1f RPM\nÁngulo relativo al cero: %s\nBolsillo bajo la referencia angular: %s\nEstado de seguimiento: %s\nEstimación experimental de caída: %s\n\nCentro: %.0f%%, %.0f%% · Radio: %.0f%%",
       frames,angle(ballAngle),ballRpm,angle(wheelAngle),wheelRpm,ballRpm-wheelRpm,
-      Double.isNaN(rel)?"sin lectura":String.format(Locale.US,"%.1f°",rel),number,trackingValid?"estable (sin validar precisión)":"sin seguimiento fiable",forecast,
+      Double.isNaN(rel)?"sin lectura":String.format(Locale.US,"%.1f°",rel),number,trackingValid?"objeto luminoso seguido (no confirmado como bola)":"sin seguimiento fiable",ballConfidence*100,forecast,
       val(cx,50),val(cy,50),val(rad,35));
   }
   private double normalize(double d){d%=360;if(d<0)d+=360;return d;}
