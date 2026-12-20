@@ -124,7 +124,7 @@ public class MainActivity extends Activity {
       forecast=Integer.toString(EUROPEAN[ix])+" · sector estimado ±2 bolsillos";
     }
     return String.format(Locale.US,
-      "Fotogramas: %d\nBola: %s | %.1f RPM\nRueda: %s | %.1f RPM\nVelocidad angular relativa: %.1f RPM\nÁngulo relativo al cero: %s\nBolsillo bajo la referencia angular: %s\nEstimación experimental de caída: %s\n\nCentro: %.0f%%, %.0f%% · Radio: %.0f%%",
+      "Fotogramas: %d\nBola: %s | %.1f RPM\nRueda: %s | %.1f RPM\nVelocidad angular relativa: %.1f RPM\nÁngulo relativo al cero: %s\nBolsillo bajo la referencia angular: %s\nEstado de seguimiento: %s\nEstimación experimental de caída: %s\n\nCentro: %.0f%%, %.0f%% · Radio: %.0f%%",
       frames,angle(ballAngle),ballRpm,angle(wheelAngle),wheelRpm,ballRpm-wheelRpm,
       Double.isNaN(rel)?"sin lectura":String.format(Locale.US,"%.1f°",rel),number,trackingValid?"estable (sin validar precisión)":"sin seguimiento fiable",forecast,
       val(cx,50),val(cy,50),val(rad,35));
