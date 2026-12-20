@@ -82,7 +82,8 @@ public class MainActivity extends Activity {
       boolean sceneChanged=intent.getBooleanExtra("sceneChanged",false);
       ballAngle=Math.toRadians(intent.getDoubleExtra("ballAngle",Double.NaN));
       wheelAngle=Math.toRadians(intent.getDoubleExtra("wheelAngle",Double.NaN));
-      ballConfidence=intent.getDoubleExtra("ballConfidence",0);\n      ballRpm=intent.getDoubleExtra("ballRpm",0);
+      ballConfidence=intent.getDoubleExtra("ballConfidence",0);
+      ballRpm=intent.getDoubleExtra("ballRpm",0);
       wheelRpm=intent.getDoubleExtra("wheelRpm",0);
       String out=buildReport();if(sceneChanged)out="CAMBIO DE CÁMARA: recalibrando...\\n"+out;metrics.setText(out);latestReport=out;updateHud(out);
     }
