@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
   private double lastBall=Double.NaN,lastWheel=Double.NaN;
   private double ballRpm=0,wheelRpm=0,ballAngle=Double.NaN,wheelAngle=Double.NaN;
   private double ballAccel=0;
-  private boolean running=false,overlayVisible=false;
+  private boolean running=false,overlayVisible=false,trackingValid=false;
   private String latestReport="Esperando captura";
 
   @Override public void onCreate(Bundle b){super.onCreate(b);handler=new Handler(Looper.getMainLooper());ui();registerCaptureReceiver();}
@@ -74,11 +74,13 @@ public class MainActivity extends Activity {
     @Override public void onReceive(Context context,Intent intent){
       if(!CaptureService.ACTION_DATA.equals(intent.getAction()))return;
       frames=intent.getIntExtra("frames",frames);
+      trackingValid=intent.getBooleanExtra("trackingValid",false);
+      boolean sceneChanged=intent.getBooleanExtra("sceneChanged",false);
       ballAngle=Math.toRadians(intent.getDoubleExtra("ballAngle",Double.NaN));
       wheelAngle=Math.toRadians(intent.getDoubleExtra("wheelAngle",Double.NaN));
       ballRpm=intent.getDoubleExtra("ballRpm",0);
       wheelRpm=intent.getDoubleExtra("wheelRpm",0);
-      String out=buildReport();metrics.setText(out);latestReport=out;updateHud(out);
+      String out=buildReport();if(sceneChanged)out="CAMBIO DE CÁMARA: recalibrando...\\n"+out;metrics.setText(out);latestReport=out;updateHud(out);
     }
   };
   private void registerCaptureReceiver(){
@@ -108,7 +110,7 @@ public class MainActivity extends Activity {
     double factor=Math.max(0.90,Math.min(0.999,val(dropFactor,0.985)));
     // A deliberately rough short-horizon extrapolation; it is not a calibrated physical model.
     double projected=Double.NaN;
-    if(!Double.isNaN(rel)&&Math.abs(ballRpm)>1){
+    if(trackingValid&&!Double.isNaN(rel)&&Math.abs(ballRpm)>1){
       double predictedBall=ballRpm;double predictedWheel=wheelRpm;double angle=rel;
       for(int i=0;i<80;i++){
         predictedBall*=factor;predictedWheel*=0.9995;
@@ -124,7 +126,7 @@ public class MainActivity extends Activity {
     return String.format(Locale.US,
       "Fotogramas: %d\nBola: %s | %.1f RPM\nRueda: %s | %.1f RPM\nVelocidad angular relativa: %.1f RPM\nÁngulo relativo al cero: %s\nBolsillo bajo la referencia angular: %s\nEstimación experimental de caída: %s\n\nCentro: %.0f%%, %.0f%% · Radio: %.0f%%",
       frames,angle(ballAngle),ballRpm,angle(wheelAngle),wheelRpm,ballRpm-wheelRpm,
-      Double.isNaN(rel)?"sin lectura":String.format(Locale.US,"%.1f°",rel),number,forecast,
+      Double.isNaN(rel)?"sin lectura":String.format(Locale.US,"%.1f°",rel),number,trackingValid?"estable (sin validar precisión)":"sin seguimiento fiable",forecast,
       val(cx,50),val(cy,50),val(rad,35));
   }
   private double normalize(double d){d%=360;if(d<0)d+=360;return d;}
