@@ -33,7 +33,9 @@ public class MainActivity extends Activity {
   private Handler handler;
   private int sw,sh,dpi,frames=0;
   private EditText cx,cy,rad,ballBand,wheelBand,zeroAngle,dropFactor;
-  private TextView state,metrics;
+  private TextView state,metrics,betClock;
+  private CountDownTimer betTimer;
+  private long betMillisRemaining=10000;
   private WindowManager wm;
   private TextView hud;
   private FrameLayout hudLayer;
@@ -62,6 +64,8 @@ public class MainActivity extends Activity {
     Button calibrate=new Button(this);calibrate.setText("MOSTRAR AYUDA DE CALIBRACIÓN");root.addView(calibrate);
     calibrate.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Calibración").setMessage("1. Usá una mesa europea de un solo cero. 2. Ajustá centro X/Y al centro de la rueda. 3. Ajustá radio exterior hasta coincidir con la pista. 4. Configurá los anillos sobre la trayectoria visible de bola y marcadores de rueda. 5. Poné el ángulo del centro del bolsillo 0 respecto del eje horizontal. La imagen debe permanecer quieta y sin zoom. La detección visual todavía necesita validación en distintas mesas.").setPositiveButton("OK",null).show());
     Button go=new Button(this);go.setText("INICIAR CAPTURA EN VIVO");root.addView(go);go.setOnClickListener(v->requestCapture());
+    Button bet=new Button(this);bet.setText("INICIAR CONTADOR DE APUESTAS (10 S)");root.addView(bet);bet.setOnClickListener(v->startBetClock());
+    betClock=new TextView(this);betClock.setTextColor(Color.YELLOW);betClock.setTextSize(22);betClock.setText("Apuestas: 10.0 s");root.addView(betClock);
     Button stop=new Button(this);stop.setText("DETENER CAPTURA");root.addView(stop);stop.setOnClickListener(v->stopCapture());
     Button overlayButton=new Button(this);overlayButton.setText("ACTIVAR HUD FLOTANTE");root.addView(overlayButton);overlayButton.setOnClickListener(v->toggleOverlay());
     state=new TextView(this);state.setTextColor(Color.GREEN);state.setTextSize(18);state.setPadding(0,18,0,10);state.setText("Estado: detenido");root.addView(state);
@@ -115,7 +119,7 @@ public class MainActivity extends Activity {
       int ix=((int)Math.round(rel/360.0*37))%37;
       number=Integer.toString(EUROPEAN[ix])+" (referencia angular, no bolsillo confirmado)";
     }
-    String forecast="No disponible: faltan calibración física y validación con video real";
+    String forecast="Sin datos suficientes";\n    if(trackingValid&&!Double.isNaN(rel)&&betMillisRemaining>0){\n      double t=betMillisRemaining/1000.0;\n      double projected=normalize(rel+(ballRpm-wheelRpm)*6.0*t+0.5*ballAccel*6.0*t*t);\n      int pi=((int)Math.round(projected/360.0*37))%37;\n      forecast="Proyección angular a "+String.format(Locale.US,"%.1f",t)+" s: "+EUROPEAN[pi]+" (experimental; no predice la caída)";\n    }
     return String.format(Locale.US,
       "Fotogramas: %d\\nBola: %s | %.1f RPM\\nDesaceleración medida: %.1f RPM/s\\nRueda: %s | %.1f RPM\\nVelocidad angular relativa: %.1f RPM\\nÁngulo relativo a referencia: %s\\nReferencia de bolsillo: %s\\nSeguimiento: %s | confianza visual: %.0f%%\\nPredicción de caída: %s\\n\\nCentro: %.0f%%, %.0f%% · Radio: %.0f%%",
       frames,angle(ballAngle),ballRpm,ballAccel,angle(wheelAngle),wheelRpm,ballRpm-wheelRpm,
@@ -191,5 +195,5 @@ public class MainActivity extends Activity {
     try{Intent svc=new Intent(this,CaptureService.class);svc.setAction(CaptureService.ACTION_STOP);startService(svc);}catch(Exception ignored){}
     if(state!=null)refresh("detenido");
   }
-  @Override protected void onDestroy(){stopCapture();removeHud();try{unregisterReceiver(captureReceiver);}catch(Exception ignored){}super.onDestroy();}
+  @Override protected void onDestroy(){if(betTimer!=null)betTimer.cancel();stopCapture();removeHud();try{unregisterReceiver(captureReceiver);}catch(Exception ignored){}super.onDestroy();}
 }
