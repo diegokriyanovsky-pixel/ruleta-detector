@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
     double rel=Double.NaN;
     if(!Double.isNaN(ballAngle)&&!Double.isNaN(wheelAngle))rel=normalize(Math.toDegrees(ballAngle-wheelAngle)-zero);
     int pocket=-1;String number="Sin lectura";
-    if(!Double.isNaN(rel)){int ix=((int)Math.round(rel/360.0*37))%37;pocket=EUROPEAN[ix];number=Integer.toString(pocket);}
+    if(!Double.isNaN(rel)){int ix=((int)Math.round(rel/360.0*37))%37;pocket=EUROPEAN[ix];number=Integer.toString(pocket)+" (orientación no calibrada)";}
     double factor=Math.max(0.90,Math.min(0.999,val(dropFactor,0.985)));
     // A deliberately rough short-horizon extrapolation; it is not a calibrated physical model.
     double projected=Double.NaN;
@@ -130,7 +130,7 @@ public class MainActivity extends Activity {
     }
     return String.format(Locale.US,
       "Fotogramas: %d\nBola: %s | %.1f RPM\nRueda: %s | %.1f RPM\nVelocidad angular relativa: %.1f RPM\nÁngulo relativo al cero: %s\nBolsillo bajo la referencia angular: %s\nEstado de seguimiento: %s | confianza visual: %.0f%%\nEstimación experimental de caída: %s\n\nCentro: %.0f%%, %.0f%% · Radio: %.0f%%",
-      frames,angle(ballAngle),ballRpm,angle(wheelAngle),wheelRpm,ballRpm-wheelRpm,
+      frames,angle(ballAngle),ballRpm,ballAccel,angle(wheelAngle),wheelRpm,ballRpm-wheelRpm,
       Double.isNaN(rel)?"sin lectura":String.format(Locale.US,"%.1f°",rel),number,trackingValid?"objeto luminoso seguido (no confirmado como bola)":"sin seguimiento fiable",ballConfidence*100,forecast,
       val(cx,50),val(cy,50),val(rad,35));
   }
