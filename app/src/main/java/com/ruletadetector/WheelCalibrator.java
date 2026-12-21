@@ -23,7 +23,7 @@ final class WheelCalibrator {
   }
   private static Geometry detect(int w,int h,Pixels p) {
     Geometry wide=search(w,h,p,.46,.54,.31,.40,.20,.29,.48,.72,.01,.015,.01,.03,false);
-    Geometry close=search(w,h,p,.46,.54,.17,.30,.32,.45,.50,.78,.01,.015,.01,.03,false);
+    Geometry close=search(w,h,p,.46,.54,.17,.30,.18,.45,.50,.78,.01,.015,.01,.03,false);
     Geometry coarse=wide==null?close:(close==null||wide.score>=close.score?wide:close);
     boolean cropped=false;
     // Some live providers cut to an extreme wheel close-up: the hub and only an arc
