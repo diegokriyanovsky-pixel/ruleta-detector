@@ -30,6 +30,25 @@ public class BallTrackerTest {
     assertTrue(result.pixels>=3);
   }
 
+  @Test public void detectsSmallBallAtLargeRadius(){
+    int[] prior=new int[W*H],current=new int[W*H];
+    java.util.Arrays.fill(prior,0xFF303030);
+    java.util.Arrays.fill(current,0xFF303030);
+    drawSmallBall(prior,35);
+    drawSmallBall(current,45);
+    BallTracker.Result result=BallTracker.detectPixels(current,prior,W,H,160,160,140,10,Double.NaN);
+    assertNotNull("small moving ball should be detected at a larger radius",result);
+    assertTrue("detected angle should be close to 45 degrees: "+Math.toDegrees(result.angle),
+      Math.abs(Math.toDegrees(result.angle)-45)<5);
+  }
+
+  private void drawSmallBall(int[] p,double degrees){
+    double a=Math.toRadians(degrees);
+    int cx=160+(int)Math.round(Math.cos(a)*140),cy=160+(int)Math.round(Math.sin(a)*140);
+    for(int y=cy-2;y<=cy+2;y++)for(int x=cx-2;x<=cx+2;x++)
+      if((x-cx)*(x-cx)+(y-cy)*(y-cy)<=4)p[y*W+x]=0xFFFFFFFF;
+  }
+
   @Test public void rejectsStationaryBrightReflection(){
     int[] prior=frameAt(210,true),current=frameAt(210,true);
     assertNull(BallTracker.detectPixels(current,prior,W,H,160,160,105,10,Double.NaN));
