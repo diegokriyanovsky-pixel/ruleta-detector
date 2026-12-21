@@ -87,6 +87,19 @@ public class BallTrackerTest {
       if((x-cx)*(x-cx)+(y-cy)*(y-cy)<=25)p[y*W+x]=0xFFFFFFFF;
   }
 
+  @Test public void prefersCandidateNearPredictedAngularPosition(){
+    int[] prior=new int[W*H],current=new int[W*H];
+    java.util.Arrays.fill(prior,0xFF303030);
+    java.util.Arrays.fill(current,0xFF303030);
+    drawBall(prior,25);drawBall(current,45);
+    drawBall(prior,55);drawBall(current,75);
+    BallTracker.Result result=BallTracker.detectPixels(current,prior,W,H,160,160,105,10,
+      Math.toRadians(25),1.0,Math.toRadians(45));
+    assertNotNull(result);
+    assertTrue("tracker should prefer the candidate on the predicted path: "+Math.toDegrees(result.angle),
+      Math.abs(Math.toDegrees(result.angle)-45)<7);
+  }
+
   @Test public void rejectsStationaryBrightReflection(){
     int[] prior=frameAt(210,true),current=frameAt(210,true);
     assertNull(BallTracker.detectPixels(current,prior,W,H,160,160,105,10,Double.NaN));
