@@ -200,7 +200,7 @@ public class MainActivity extends Activity {
               double projected=lastBallVideo+ballVideoRpm*6.0*Math.max(0,Math.min(0.25,dt))*Math.PI/180.0;
               expectedBall=Math.atan2(Math.sin(projected),Math.cos(projected));
             }
-            BallTracker.Result br=BallTracker.detect(frame,previous,ox,oy,outerRadius*val(ballBand,100)/100.0,Math.max(6,outerRadius*.12),lastBallVideo,ellipseScale,expectedBall);
+            BallTracker.Result br=BallTracker.detect(frame,previous,ox,oy,outerRadius*val(ballBand,100)/100.0,Math.max(8,outerRadius*.30),lastBallVideo,ellipseScale,expectedBall);
             if(br!=null){ba=br.angle;ballHits++;confidenceSum+=br.confidence;ballMisses=0;}
             else if(++ballMisses>=3){lastBallVideo=Double.NaN;lastBallUs=0;ballVideoRpm=0;}
             wa=videoGreenPeak(frame,ox,oy,outerRadius*val(wheelBand,83)/100.0,Math.max(3,outerRadius*.035),lastWheelVideo,ellipseScale);
@@ -356,7 +356,7 @@ public class MainActivity extends Activity {
       p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2f);p.setColor(0x66FFD54F);
       c.drawOval((float)(centerX-ballRadius),(float)(centerY-ballRadius*vertical*scaleY/scaleX),(float)(centerX+ballRadius),(float)(centerY+ballRadius*vertical*scaleY/scaleX),p);
       p.setColor(0x5580CBC4);p.setStrokeWidth(2f);
-      c.drawOval((float)(centerX-wheelRadius),(float)(centerY-wheelRadius*0.68),(float)(centerX+wheelRadius),(float)(centerY+wheelRadius*0.68),p);
+      c.drawOval((float)(centerX-wheelRadius),(float)(centerY-wheelRadius*vertical*scaleY/scaleX),(float)(centerX+wheelRadius),(float)(centerY+wheelRadius*vertical*scaleY/scaleX),p);
       if(!valid||Double.isNaN(ball))return;
       double bx=centerX+Math.cos(ball)*ballRadius,by=centerY+Math.sin(ball)*ballRadius*vertical*scaleY/scaleX;
       p.setColor(0xFFFFD54F);p.setStrokeWidth(3.5f);p.setStyle(Paint.Style.STROKE);
