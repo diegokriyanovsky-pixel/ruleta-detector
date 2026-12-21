@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
   private double lastBall=Double.NaN,lastWheel=Double.NaN;
   private double ballRpm=0,wheelRpm=0,ballAngle=Double.NaN,wheelAngle=Double.NaN;
   private double ballAccel=0,wheelAccel=0,ballConfidence=0;
-  private boolean running=false,overlayVisible=false,trackingValid=false;
+  private boolean running=false,overlayVisible=false,trackingValid=false,betClockRunning=false;
   private String latestReport="Esperando captura";
 
   @Override public void onCreate(Bundle b){super.onCreate(b);handler=new Handler(Looper.getMainLooper());ui();registerCaptureReceiver();}
@@ -112,7 +112,7 @@ public class MainActivity extends Activity {
     svc.putExtra("outerRadius",val(rad,38));svc.putExtra("ballBand",val(ballBand,76));svc.putExtra("wheelBand",val(wheelBand,94));
     try{
       if(Build.VERSION.SDK_INT>=26)startForegroundService(svc);else startService(svc);
-      running=true;frames=0;ballRpm=0;wheelRpm=0;lastBall=Double.NaN;lastWheel=Double.NaN;
+      running=true;frames=0;trackingValid=false;ballAngle=Double.NaN;wheelAngle=Double.NaN;ballConfidence=0;ballRpm=0;wheelRpm=0;ballAccel=0;wheelAccel=0;lastBall=Double.NaN;lastWheel=Double.NaN;
       state.setText("Captura en servicio activo");
     }catch(Exception ex){state.setText("No se pudo iniciar captura: "+ex.getMessage());}
   }
@@ -126,7 +126,7 @@ public class MainActivity extends Activity {
       number=Integer.toString(EUROPEAN[ix])+" (referencia angular, no bolsillo confirmado)";
     }
     String forecast="Sin datos suficientes";
-    if(trackingValid&&!Double.isNaN(rel)&&betMillisRemaining>0){
+    if(trackingValid&&betClockRunning&&!Double.isNaN(rel)&&betMillisRemaining>0){
       double t=betMillisRemaining/1000.0;
       double relativeAccel=ballAccel-wheelAccel;
       double projected=normalize(rel+(ballRpm-wheelRpm)*6.0*t+0.5*relativeAccel*6.0*t*t);
@@ -138,7 +138,7 @@ public class MainActivity extends Activity {
       frames,angle(ballAngle),ballRpm,direction(ballRpm),ballAccel,angle(wheelAngle),wheelRpm,direction(wheelRpm),wheelAccel,ballRpm-wheelRpm,
       Double.isNaN(rel)?"sin lectura":String.format(Locale.US,"%.1f°",rel),number,
       trackingValid?"objeto luminoso seguido (no confirmado como bola)":"sin seguimiento fiable",
-      ballConfidence*100,forecast,val(cx,50),val(cy,50),val(rad,35));
+      ballConfidence*100,forecast,val(cx,50),val(cy,50),val(rad,38));
   }
 
   private void pickVideo(){
@@ -244,7 +244,7 @@ public class MainActivity extends Activity {
 
   private void startBetClock(){
     if(betTimer!=null)betTimer.cancel();
-    betMillisRemaining=10000;
+    betMillisRemaining=10000;betClockRunning=true;
     if(metrics!=null){latestReport=buildReport();metrics.setText(latestReport);updateHud(latestReport);}
     betTimer=new CountDownTimer(10000,100){
       @Override public void onTick(long millis){
@@ -253,7 +253,7 @@ public class MainActivity extends Activity {
         if(metrics!=null){latestReport=buildReport();metrics.setText(latestReport);updateHud(latestReport);}
       }
       @Override public void onFinish(){
-        betMillisRemaining=0;
+        betMillisRemaining=0;betClockRunning=false;
         if(betClock!=null)betClock.setText("APUESTAS CERRADAS");
         if(metrics!=null){latestReport=buildReport();metrics.setText(latestReport);updateHud(latestReport);}
       }
