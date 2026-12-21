@@ -33,7 +33,8 @@ public class MainActivity extends Activity {
   private VirtualDisplay virtualDisplay;
   private ImageReader reader;
   private Handler handler;
-  private int sw,sh,dpi,frames=0;
+  private int sw,sh,dpi,frames=0,captureWidth=0,captureHeight=0;
+  private double calibratedCx=Double.NaN,calibratedCy=Double.NaN,calibratedRadius=Double.NaN,calibratedVerticalScale=0.68;
   private EditText cx,cy,rad,ballBand,wheelBand,zeroAngle,dropFactor;
   private TextView state,metrics,betClock;
   private CountDownTimer betTimer;
@@ -85,6 +86,9 @@ public class MainActivity extends Activity {
     @Override public void onReceive(Context context,Intent intent){
       if(!CaptureService.ACTION_DATA.equals(intent.getAction()))return;
       frames=intent.getIntExtra("frames",frames);
+      captureWidth=intent.getIntExtra("captureWidth",0);captureHeight=intent.getIntExtra("captureHeight",0);
+      calibratedCx=intent.getDoubleExtra("centerX",Double.NaN);calibratedCy=intent.getDoubleExtra("centerY",Double.NaN);
+      calibratedRadius=intent.getDoubleExtra("outerRadius",Double.NaN);calibratedVerticalScale=intent.getDoubleExtra("verticalScale",0.68);
       boolean serviceTracking=intent.getBooleanExtra("trackingValid",false);
       boolean sceneChanged=intent.getBooleanExtra("sceneChanged",false);
       boolean calibrationValid=intent.getBooleanExtra("calibrationValid",false);
@@ -332,16 +336,20 @@ public class MainActivity extends Activity {
     void setTracking(double b,double w,boolean v){ball=b;wheel=w;valid=v;invalidate();}
     @Override protected void onDraw(Canvas c){
       super.onDraw(c);
-      double centerX=getWidth()*val(cx,50)/100.0,centerY=getHeight()*val(cy,36.5)/100.0;
-      double outerRadius=getWidth()*val(rad,24)/100.0;
+      double scaleX=captureWidth>0?(double)getWidth()/captureWidth:1.0;
+      double scaleY=captureHeight>0?(double)getHeight()/captureHeight:1.0;
+      double centerX=finite(calibratedCx)?calibratedCx*scaleX:getWidth()*val(cx,50)/100.0;
+      double centerY=finite(calibratedCy)?calibratedCy*scaleY:getHeight()*val(cy,36.5)/100.0;
+      double outerRadius=finite(calibratedRadius)?calibratedRadius*scaleX:getWidth()*val(rad,24)/100.0;
+      double vertical=finite(calibratedVerticalScale)?calibratedVerticalScale:0.68;
       double ballRadius=outerRadius*val(ballBand,100)/100.0;
       double wheelRadius=outerRadius*val(wheelBand,83)/100.0;
       p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2f);p.setColor(0x66FFD54F);
-      c.drawOval((float)(centerX-ballRadius),(float)(centerY-ballRadius*0.68),(float)(centerX+ballRadius),(float)(centerY+ballRadius*0.68),p);
+      c.drawOval((float)(centerX-ballRadius),(float)(centerY-ballRadius*vertical*scaleY/scaleX),(float)(centerX+ballRadius),(float)(centerY+ballRadius*vertical*scaleY/scaleX),p);
       p.setColor(0x5580CBC4);p.setStrokeWidth(2f);
       c.drawOval((float)(centerX-wheelRadius),(float)(centerY-wheelRadius*0.68),(float)(centerX+wheelRadius),(float)(centerY+wheelRadius*0.68),p);
       if(!valid||Double.isNaN(ball))return;
-      double bx=centerX+Math.cos(ball)*ballRadius,by=centerY+Math.sin(ball)*ballRadius*0.68;
+      double bx=centerX+Math.cos(ball)*ballRadius,by=centerY+Math.sin(ball)*ballRadius*vertical*scaleY/scaleX;
       p.setColor(0xFFFFD54F);p.setStrokeWidth(3.5f);p.setStyle(Paint.Style.STROKE);
       c.drawLine((float)centerX,(float)centerY,(float)bx,(float)by,p);
       p.setColor(0xAAFFD54F);p.setStrokeWidth(5f);
@@ -350,7 +358,7 @@ public class MainActivity extends Activity {
       p.setStyle(Paint.Style.FILL);p.setColor(0xFFB9F6CA);p.setShadowLayer(18f,0,0,0xFF00E676);
       c.drawCircle((float)bx,(float)by,9f,p);p.clearShadowLayer();
       if(!Double.isNaN(wheel)){
-        double wx=centerX+Math.cos(wheel)*wheelRadius,wy=centerY+Math.sin(wheel)*wheelRadius*0.68;
+        double wx=centerX+Math.cos(wheel)*wheelRadius,wy=centerY+Math.sin(wheel)*wheelRadius*vertical*scaleY/scaleX;
         p.setColor(0xFF00E676);p.setStyle(Paint.Style.FILL);p.setShadowLayer(14f,0,0,0xFF00E676);
         c.drawCircle((float)wx,(float)wy,7f,p);p.clearShadowLayer();
       }
