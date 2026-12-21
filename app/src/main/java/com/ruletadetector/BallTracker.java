@@ -13,21 +13,27 @@ final class BallTracker {
   }
 
   static Result detect(Bitmap current,Bitmap prior,double cx,double cy,double radius,double tolerance,double previous) {
+    return detect(current,prior,cx,cy,radius,tolerance,previous,1.0);
+  }
+  static Result detect(Bitmap current,Bitmap prior,double cx,double cy,double radius,double tolerance,double previous,double verticalScale) {
     if(current==null||prior==null||current.getWidth()!=prior.getWidth()||current.getHeight()!=prior.getHeight())return null;
     int w=current.getWidth(),h=current.getHeight();
-    return detectSource((x,y)->current.getPixel(x,y),(x,y)->prior.getPixel(x,y),w,h,cx,cy,radius,tolerance,previous);
+    return detectSource((x,y)->current.getPixel(x,y),(x,y)->prior.getPixel(x,y),w,h,cx,cy,radius,tolerance,previous,verticalScale);
   }
 
   interface PixelSource { int get(int x,int y); }
 
   // Pure-Java entry point: the exact production detector is exercised by unit tests.
   static Result detectPixels(int[] now,int[] before,int width,int height,double cx,double cy,double radius,double tolerance,double previous) {
+    return detectPixels(now,before,width,height,cx,cy,radius,tolerance,previous,1.0);
+  }
+  static Result detectPixels(int[] now,int[] before,int width,int height,double cx,double cy,double radius,double tolerance,double previous,double verticalScale) {
     if(now==null||before==null||width<=0||height<=0||now.length!=width*height||before.length!=width*height)return null;
-    return detectSource((x,y)->now[y*width+x],(x,y)->before[y*width+x],width,height,cx,cy,radius,tolerance,previous);
+    return detectSource((x,y)->now[y*width+x],(x,y)->before[y*width+x],width,height,cx,cy,radius,tolerance,previous,verticalScale);
   }
 
-  private static Result detectSource(PixelSource now,PixelSource before,int width,int height,double cx,double cy,double radius,double tolerance,double previous) {
-    if(width<=0||height<=0||radius<=0||tolerance<3||!finite(cx)||!finite(cy)||!finite(radius)||!finite(tolerance))return null;
+  private static Result detectSource(PixelSource now,PixelSource before,int width,int height,double cx,double cy,double radius,double tolerance,double previous,double verticalScale) {
+    if(width<=0||height<=0||radius<=0||tolerance<3||!finite(cx)||!finite(cy)||!finite(radius)||!finite(tolerance)||!finite(verticalScale)||verticalScale<=0||verticalScale>2)return null;
     final int angles=720;
     // Keep radial samples close to one pixel apart. Oversampling creates artificially
     // wide connected components that are then rejected as non-compact.
@@ -39,7 +45,7 @@ final class BallTracker {
       double ar=Math.toRadians(a*0.5),co=Math.cos(ar),si=Math.sin(ar);
       for(int r=0;r<radial;r++){
         double rr=radius-tolerance+(2.0*tolerance*r/(radial-1));
-        int x=(int)Math.round(cx+co*rr),y=(int)Math.round(cy+si*rr);
+        int x=(int)Math.round(cx+co*rr),y=(int)Math.round(cy+si*rr*verticalScale);
         if(x<1||y<1||x>=width-1||y>=height-1)continue;
         int color=now.get(x,y),red=(color>>>16)&255,green=(color>>>8)&255,blue=color&255;
         int bright=(red+green+blue)/3;
