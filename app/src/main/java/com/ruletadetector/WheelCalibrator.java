@@ -52,7 +52,9 @@ final class WheelCalibrator {
                 int x=(int)Math.round(x0+co*rad*scales[k]);
                 int y=(int)Math.round(y0+si*ry*scales[k]);
                 if(x<1||y<1||x>=w-1||y>=h-1){valid=false;break;}
-                int c=p.get(x,y),red=(c>>>16)&255,green=(c>>>8)&255,blue=c&255;\n                lum[k]=(red+green+blue)/3;\n                if(k==2&&red>100&&green>55&&red>green*1.08&&green>blue*1.15)gold++;
+                int c=p.get(x,y),red=(c>>>16)&255,green=(c>>>8)&255,blue=c&255;
+                lum[k]=(red+green+blue)/3;
+                if(k==2&&red>100&&green>55&&red>green*1.08&&green>blue*1.15)gold++;
               }
               if(!valid)continue;
               int e=0;for(int k=0;k<4;k++)e=Math.max(e,Math.abs(lum[k+1]-lum[k]));
@@ -60,7 +62,8 @@ final class WheelCalibrator {
             }
             if(n<angles*.72)continue;
             Arrays.sort(edge,0,n);
-            double goldFraction=(double)gold/n;\n            double score=edge[(int)(n*.72)]*.55+(sum/n)*.20+goldFraction*45.0;
+            double goldFraction=(double)gold/n;
+            double score=edge[(int)(n*.72)]*.55+(sum/n)*.20+goldFraction*45.0;
             if(best==null||score>best.score)best=new Geometry(x0,y0,rad,vs,score);
           }
     return best;
