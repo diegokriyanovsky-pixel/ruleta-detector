@@ -3,7 +3,7 @@ package com.ruletadetector;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 
-/** Polar bright-object tracker for the ball lane. Experimental; requires real-table calibration. */
+/** Polar tracker for a compact moving bright object in the calibrated ball lane. */
 final class BallTracker {
   static final class Result {
     final double angle;
@@ -13,15 +13,13 @@ final class BallTracker {
   }
 
   static Result detect(Bitmap b,Bitmap prior,double cx,double cy,double radius,double tolerance,double previous) {
-    if(radius<=0||tolerance<3)return null;
-    final int angles=360, radial=17;
+    if(b==null||radius<=0||tolerance<3||!finite(cx)||!finite(cy)||!finite(radius)||!finite(tolerance))return null;
+    final int angles=360,radial=17;
     boolean[][] hit=new boolean[angles][radial];
     int[][] lum=new int[angles][radial];
+    boolean useMotion=prior!=null&&prior.getWidth()==b.getWidth()&&prior.getHeight()==b.getHeight();
     for(int a=0;a<angles;a++){
-      if(!Double.isNaN(previous)){
-        double d=Math.abs(Math.atan2(Math.sin(Math.toRadians(a)-previous),Math.cos(Math.toRadians(a)-previous)));
-        if(d>Math.toRadians(70))continue;
-      }
+      if(finite(previous)&&angularDistance(Math.toRadians(a),previous)>Math.toRadians(70))continue;
       double ar=Math.toRadians(a),co=Math.cos(ar),si=Math.sin(ar);
       for(int r=0;r<radial;r++){
         double rr=radius-tolerance+(2.0*tolerance*r/(radial-1));
@@ -31,42 +29,54 @@ final class BallTracker {
         int bright=(red+green+blue)/3;
         int sat=Math.max(red,Math.max(green,blue))-Math.min(red,Math.min(green,blue));
         int motion=0;
-        if(prior!=null&&prior.getWidth()==b.getWidth()&&prior.getHeight()==b.getHeight()){
-          int old=prior.getPixel(x,y);
-          motion=Math.abs(bright-(Color.red(old)+Color.green(old)+Color.blue(old))/3);
-        }
+        if(useMotion){int old=prior.getPixel(x,y);motion=Math.abs(bright-(Color.red(old)+Color.green(old)+Color.blue(old))/3);}
         lum[a][r]=bright+Math.min(70,motion);
-        hit[a][r]=bright>=145&&sat<=125&&motion>=10;
+        // A lower motion threshold retains a ball moving only a few pixels per frame.
+        hit[a][r]=bright>=140&&sat<=125&&(!useMotion||motion>=6);
       }
     }
+
     boolean[][] seen=new boolean[angles][radial];
     double best=-1,bestAngle=Double.NaN,bestConfidence=0;int bestCount=0;
     int[] qa=new int[angles*radial],qr=new int[angles*radial];
     for(int a0=0;a0<angles;a0++)for(int r0=0;r0<radial;r0++){
       if(!hit[a0][r0]||seen[a0][r0])continue;
-      int head=0,tail=0,count=0;double sx=0,sy=0,brightness=0;
+      int head=0,tail=0,count=0,minR=radial,maxR=-1,minOffset=angles,maxOffset=-angles;
+      double sx=0,sy=0,brightness=0;
       qa[tail]=a0;qr[tail++]=r0;seen[a0][r0]=true;
       while(head<tail){
-        int a=qa[head],r=qr[head++];count++;double w=Math.max(1,lum[a][r]-135);
-        sx+=Math.cos(Math.toRadians(a))*w;sy+=Math.sin(Math.toRadians(a))*w;brightness+=lum[a][r];
+        int a=qa[head],rr=qr[head++];count++;
+        int offset=a-a0;if(offset>180)offset-=360;if(offset< -180)offset+=360;
+        minOffset=Math.min(minOffset,offset);maxOffset=Math.max(maxOffset,offset);
+        minR=Math.min(minR,rr);maxR=Math.max(maxR,rr);
+        double w=Math.max(1,lum[a][rr]-130);
+        sx+=Math.cos(Math.toRadians(a))*w;sy+=Math.sin(Math.toRadians(a))*w;
+        brightness+=lum[a][rr];
         for(int da=-1;da<=1;da++)for(int dr=-1;dr<=1;dr++){
-          if(da==0&&dr==0)continue;int na=(a+da+angles)%angles,nr=r+dr;
+          if(da==0&&dr==0)continue;
+          int na=(a+da+angles)%angles,nr=rr+dr;
           if(nr<0||nr>=radial||seen[na][nr]||!hit[na][nr])continue;
           seen[na][nr]=true;qa[tail]=na;qr[tail++]=nr;
         }
       }
-      if(count<3||count>90)continue;
+      int angularWidth=maxOffset-minOffset+1,radialWidth=maxR-minR+1;
+      // Reject long streaks, wheel lettering and broad reflections.
+      if(count<3||count>80||angularWidth>18||radialWidth>12)continue;
       double angle=Math.atan2(sy,sx);if(angle<0)angle+=2*Math.PI;
-      if(!Double.isNaN(previous)){
-        double delta=Math.abs(Math.atan2(Math.sin(angle-previous),Math.cos(angle-previous)));
-        if(delta>Math.toRadians(70))continue;
-      }
+      if(finite(previous)&&angularDistance(angle,previous)>Math.toRadians(70))continue;
       double mean=brightness/count;
-      double confidence=Math.min(1.0,(mean-145)/105.0)*Math.min(1.0,count/10.0);
-      double score=confidence*Math.sqrt(count);
+      double compactness=1.0/(1.0+Math.max(0,angularWidth-8)*0.035+Math.max(0,radialWidth-7)*0.025);
+      double confidence=Math.min(1.0,Math.max(0,(mean-135)/90.0))
+          *Math.min(1.0,count/8.0)*compactness;
+      double score=confidence*Math.sqrt(count)*compactness;
       if(score>best){best=score;bestAngle=angle;bestConfidence=confidence;bestCount=count;}
     }
-    return bestAngle==bestAngle?new Result(bestAngle,bestConfidence,bestCount):null;
+    return finite(bestAngle)?new Result(bestAngle,bestConfidence,bestCount):null;
   }
+
+  private static double angularDistance(double a,double b){
+    return Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
+  }
+  private static boolean finite(double v){return !Double.isNaN(v)&&!Double.isInfinite(v);}
   private BallTracker(){}
 }
