@@ -151,7 +151,8 @@ public class MainActivity extends Activity {
       }
     }.start();
   }
-  private String direction(double rpm){if(Double.isNaN(rpm)||Math.abs(rpm)<0.5)return "sin lectura";return rpm>0?"horario":"antihorario";}\n  private double normalize(double d){d%=360;if(d<0)d+=360;return d;}
+  private String direction(double rpm){if(Double.isNaN(rpm)||Math.abs(rpm)<0.5)return "sin lectura";return rpm>0?"horario":"antihorario";}
+  private double normalize(double d){d%=360;if(d<0)d+=360;return d;}
   private String angle(double a){return Double.isNaN(a)?"sin objetivo estable":String.format(Locale.US,"%.1f°",normalize(Math.toDegrees(a)));}
   private double peak(Bitmap b,double ox,double oy,double radius,double tolerance){
     if(radius<=0||tolerance<=0)return Double.NaN;int best=-1;double bestScore=0;
