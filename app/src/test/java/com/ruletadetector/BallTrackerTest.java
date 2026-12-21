@@ -49,6 +49,26 @@ public class BallTrackerTest {
       if((x-cx)*(x-cx)+(y-cy)*(y-cy)<=4)p[y*W+x]=0xFFFFFFFF;
   }
 
+
+  @Test public void followsBallWhenItChangesRadialLane(){
+    int[] prior=new int[W*H],current=new int[W*H];
+    java.util.Arrays.fill(prior,0xFF303030);
+    java.util.Arrays.fill(current,0xFF303030);
+    drawBallAt(prior,25,100);
+    drawBallAt(current,45,138);
+    BallTracker.Result result=BallTracker.detectPixels(current,prior,W,H,160,160,119,40,Double.NaN);
+    assertNotNull("ball should remain detectable while changing radial lane",result);
+    assertTrue("angle should follow the ball: "+Math.toDegrees(result.angle),
+      Math.abs(Math.toDegrees(result.angle)-45)<7);
+  }
+
+  private void drawBallAt(int[] p,double degrees,int radius){
+    double a=Math.toRadians(degrees);
+    int cx=160+(int)Math.round(Math.cos(a)*radius),cy=160+(int)Math.round(Math.sin(a)*radius);
+    for(int y=cy-5;y<=cy+5;y++)for(int x=cx-5;x<=cx+5;x++)
+      if((x-cx)*(x-cx)+(y-cy)*(y-cy)<=25)p[y*W+x]=0xFFFFFFFF;
+  }
+
   @Test public void rejectsStationaryBrightReflection(){
     int[] prior=frameAt(210,true),current=frameAt(210,true);
     assertNull(BallTracker.detectPixels(current,prior,W,H,160,160,105,10,Double.NaN));
