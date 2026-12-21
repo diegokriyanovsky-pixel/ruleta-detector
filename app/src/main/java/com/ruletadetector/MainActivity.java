@@ -169,19 +169,23 @@ public class MainActivity extends Activity {
         retriever.setDataSource(this,uri);
         String dur=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
         durationUs=(dur==null?0:Long.parseLong(dur))*1000L;
-        double centerX=val(cx,50),centerY=val(cy,36.5),radius=val(rad,24);
-        double ox=0,oy=0,outerRadius=0;
+        double ox=0,oy=0,outerRadius=0,ellipseScale=0.68;
+        boolean geometryValid=false;
         int[] prevSig=null;
         for(long us=0;us<durationUs;us+=100000L){
           Bitmap frame=retriever.getFrameAtTime(us,MediaMetadataRetriever.OPTION_CLOSEST);
           if(frame==null)continue;
           total++;
-          if(total==1){ox=frame.getWidth()*centerX/100.0;oy=frame.getHeight()*centerY/100.0;outerRadius=frame.getWidth()*radius/100.0;}
           int[] sig=videoSignature(frame);
           boolean cut=prevSig!=null&&videoSignatureDistance(prevSig,sig)>42;
           prevSig=sig;
           if(cut){sceneCuts++;lastBallVideo=Double.NaN;lastWheelVideo=Double.NaN;lastBallUs=0;lastWheelUs=0;ballVideoRpm=0;wheelVideoRpm=0;}
-          else{
+          if(total==1||cut){
+            WheelCalibrator.Geometry g=WheelCalibrator.detect(frame);
+            geometryValid=g!=null;
+            if(g!=null){ox=g.cx;oy=g.cy;outerRadius=g.rx;ellipseScale=g.verticalScale;}
+          }
+          if(!cut&&geometryValid){
             double ba=Double.NaN,wa=Double.NaN;
             BallTracker.Result br=BallTracker.detect(frame,previous,ox,oy,outerRadius*val(ballBand,100)/100.0,Math.max(6,outerRadius*.12),lastBallVideo,ellipseScale);
             if(br!=null){ba=br.angle;ballHits++;confidenceSum+=br.confidence;ballMisses=0;}
