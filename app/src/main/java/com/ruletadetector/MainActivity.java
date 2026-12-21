@@ -158,10 +158,10 @@ public class MainActivity extends Activity {
         retriever.setDataSource(this,uri);
         String dur=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
         durationUs=(dur==null?0:Long.parseLong(dur))*1000L;
-        double centerX=val(cx,50),centerY=val(cy,50),radius=val(rad,35);
+        double centerX=val(cx,50),centerY=val(cy,50),radius=val(rad,38);
         double ox=0,oy=0,outerRadius=0;
         int[] prevSig=null;
-        for(long us=0;us<durationUs;us+=250000L){
+        for(long us=0;us<durationUs;us+=100000L){
           Bitmap frame=retriever.getFrameAtTime(us,MediaMetadataRetriever.OPTION_CLOSEST);
           if(frame==null)continue;
           total++;
@@ -169,7 +169,7 @@ public class MainActivity extends Activity {
           int[] sig=videoSignature(frame);
           boolean cut=prevSig!=null&&videoSignatureDistance(prevSig,sig)>42;
           prevSig=sig;
-          if(cut){sceneCuts++;lastBallVideo=Double.NaN;lastWheelVideo=Double.NaN;lastBallUs=0;lastWheelUs=0;}
+          if(cut){sceneCuts++;lastBallVideo=Double.NaN;lastWheelVideo=Double.NaN;lastBallUs=0;lastWheelUs=0;ballVideoRpm=0;wheelVideoRpm=0;}
           else{
             double ba=Double.NaN,wa=Double.NaN;
             BallTracker.Result br=BallTracker.detect(frame,previous,ox,oy,outerRadius*val(ballBand,76)/100.0,Math.max(3,outerRadius*.018),lastBallVideo);
