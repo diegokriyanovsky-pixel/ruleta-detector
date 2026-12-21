@@ -10,6 +10,7 @@ import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.media.Image;
 import android.media.ImageReader;
+import android.media.MediaMetadataRetriever;
 import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionManager;
 import android.os.*;
@@ -24,7 +25,7 @@ import java.nio.ByteBuffer;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
-  private static final int REQ=4102;
+  private static final int REQ=4102;\n  private static final int REQ_VIDEO=4103;
   // European single-zero wheel order, clockwise as commonly viewed from above.
   private static final int[] EUROPEAN={0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26};
   private MediaProjection projection;
@@ -64,6 +65,7 @@ public class MainActivity extends Activity {
     Button calibrate=new Button(this);calibrate.setText("MOSTRAR AYUDA DE CALIBRACIÓN");root.addView(calibrate);
     calibrate.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Calibración").setMessage("1. Usá una mesa europea de un solo cero. 2. Ajustá centro X/Y al centro de la rueda. 3. Ajustá radio exterior hasta coincidir con la pista. 4. Configurá los anillos sobre la trayectoria visible de bola y marcadores de rueda. 5. Poné el ángulo del centro del bolsillo 0 respecto del eje horizontal. La imagen debe permanecer quieta y sin zoom. La detección visual todavía necesita validación en distintas mesas.").setPositiveButton("OK",null).show());
     Button go=new Button(this);go.setText("INICIAR CAPTURA EN VIVO");root.addView(go);go.setOnClickListener(v->requestCapture());
+    Button video=new Button(this);video.setText("PROBAR CON UN VIDEO");root.addView(video);video.setOnClickListener(v->pickVideo());
     Button bet=new Button(this);bet.setText("INICIAR CONTADOR DE APUESTAS (10 S)");root.addView(bet);bet.setOnClickListener(v->startBetClock());
     betClock=new TextView(this);betClock.setTextColor(Color.YELLOW);betClock.setTextSize(22);betClock.setText("Apuestas: 10.0 s");root.addView(betClock);
     Button stop=new Button(this);stop.setText("DETENER CAPTURA");root.addView(stop);stop.setOnClickListener(v->stopCapture());
@@ -100,7 +102,7 @@ public class MainActivity extends Activity {
     else registerReceiver(captureReceiver,f);
   }
   @Override protected void onActivityResult(int r,int c,Intent data){
-    super.onActivityResult(r,c,data);if(r!=REQ)return;
+    super.onActivityResult(r,c,data);if(r==REQ_VIDEO){if(c==RESULT_OK&&data!=null&&data.getData()!=null)analyzeVideo(data.getData());return;}\n    if(r!=REQ)return;
     if(c!=RESULT_OK||data==null){state.setText("Permiso cancelado");return;}
     Intent svc=new Intent(this,CaptureService.class);svc.setAction(CaptureService.ACTION_START);
     svc.putExtra("resultCode",c);svc.putExtra("resultData",data);
@@ -136,7 +138,88 @@ public class MainActivity extends Activity {
       trackingValid?"objeto luminoso seguido (no confirmado como bola)":"sin seguimiento fiable",
       ballConfidence*100,forecast,val(cx,50),val(cy,50),val(rad,35));
   }
-  private void startBetClock(){
+
+  private void pickVideo(){
+    Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("video/*");
+    try{startActivityForResult(i,REQ_VIDEO);}catch(Exception e){Toast.makeText(this,"No se pudo abrir el selector de videos",Toast.LENGTH_LONG).show();}
+  }
+  private void analyzeVideo(Uri uri){
+    state.setText("Estado: analizando video...");
+    new Thread(()->{
+      MediaMetadataRetriever retriever=new MediaMetadataRetriever();
+      Bitmap previous=null;
+      int total=0,ballHits=0,wheelHits=0,sceneCuts=0;
+      double confidenceSum=0,lastBallVideo=Double.NaN,lastWheelVideo=Double.NaN;
+      double ballVideoRpm=0,wheelVideoRpm=0;
+      long lastBallUs=0,lastWheelUs=0,durationUs=0;
+      try{
+        retriever.setDataSource(this,uri);
+        String dur=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+        durationUs=(dur==null?0:Long.parseLong(dur))*1000L;
+        double centerX=val(cx,50),centerY=val(cy,50),radius=val(rad,35);
+        double ox=0,oy=0,outerRadius=0;
+        int[] prevSig=null;
+        for(long us=0;us<durationUs;us+=250000L){
+          Bitmap frame=retriever.getFrameAtTime(us,MediaMetadataRetriever.OPTION_CLOSEST);
+          if(frame==null)continue;
+          total++;
+          if(total==1){ox=frame.getWidth()*centerX/100.0;oy=frame.getHeight()*centerY/100.0;outerRadius=frame.getWidth()*radius/100.0;}
+          int[] sig=videoSignature(frame);
+          boolean cut=prevSig!=null&&videoSignatureDistance(prevSig,sig)>42;
+          prevSig=sig;
+          if(cut){sceneCuts++;lastBallVideo=Double.NaN;lastWheelVideo=Double.NaN;lastBallUs=0;lastWheelUs=0;}
+          else{
+            double ba=Double.NaN,wa=Double.NaN;
+            BallTracker.Result br=BallTracker.detect(frame,previous,ox,oy,outerRadius*val(ballBand,94)/100.0,Math.max(3,outerRadius*.018),lastBallVideo);
+            if(br!=null){ba=br.angle;ballHits++;confidenceSum+=br.confidence;}
+            wa=videoGreenPeak(frame,ox,oy,outerRadius*val(wheelBand,78)/100.0,Math.max(3,outerRadius*.035),lastWheelVideo);
+            if(!Double.isNaN(wa))wheelHits++;
+            if(!Double.isNaN(ba)){if(lastBallUs>0&&!Double.isNaN(lastBallVideo)){double dt=(us-lastBallUs)/1e6;ballVideoRpm=videoRpm(lastBallVideo,ba,dt,ballVideoRpm);}lastBallVideo=ba;lastBallUs=us;}
+            if(!Double.isNaN(wa)){if(lastWheelUs>0&&!Double.isNaN(lastWheelVideo)){double dt=(us-lastWheelUs)/1e6;wheelVideoRpm=videoRpm(lastWheelVideo,wa,dt,wheelVideoRpm);}lastWheelVideo=wa;lastWheelUs=us;}
+          }
+          if(previous!=null)previous.recycle();
+          previous=frame.copy(Bitmap.Config.ARGB_8888,false);
+          frame.recycle();
+        }
+        final int frames=total,bh=ballHits,wh=wheelHits,cuts=sceneCuts;
+        final double avg=ballHits==0?0:confidenceSum/ballHits,brpm=ballVideoRpm,wrpm=wheelVideoRpm;
+        runOnUiThread(()->{
+          state.setText("Estado: análisis de video finalizado");
+          String result=String.format(Locale.US,"PRUEBA DE VIDEO (%d s)\\nFotogramas analizados: %d\\nCambios de escena detectados: %d\\nDetecciones candidatas de bola: %d (%.1f%% de frames)\\nConfianza media del candidato: %.0f%%\\nDetecciones verdes en anillo: %d (%.1f%%)\\nRPM estimadas al final: bola %.1f | rueda %.1f\\n\\nIMPORTANTE: son detecciones heurísticas; los porcentajes no certifican que el objeto sea la bola ni que el verde sea el cero. Los cambios de plano invalidan la calibración fija. Revisá centro y radio para el tramo de video que quieras probar.",
+            durationUs/1000000L,frames,cuts,bh,frames==0?0:100.0*bh/frames,avg*100,wh,frames==0?0:100.0*wh/frames,brpm,wrpm);
+          metrics.setText(result);latestReport=result;updateHud(result);
+        });
+      }catch(Exception e){runOnUiThread(()->state.setText("Error al analizar video: "+e.getMessage()));}
+      finally{if(previous!=null)previous.recycle();try{retriever.release();}catch(Exception ignored){}}
+    }).start();
+  }
+  private int[] videoSignature(Bitmap b){
+    int[] s=new int[144];int k=0;
+    for(int gy=0;gy<9;gy++)for(int gx=0;gx<16;gx++){
+      int x=Math.min(b.getWidth()-1,gx*b.getWidth()/16),y=Math.min(b.getHeight()-1,gy*b.getHeight()/9);
+      int color=b.getPixel(x,y);s[k++]=(Color.red(color)*3+Color.green(color)*6+Color.blue(color))/10;
+    }return s;
+  }
+  private int videoSignatureDistance(int[] a,int[] b){long sum=0;for(int i=0;i<a.length;i++)sum+=Math.abs(a[i]-b[i]);return (int)(sum/a.length);}
+  private double videoGreenPeak(Bitmap b,double ox,double oy,double radius,double tolerance,double previous){
+    if(radius<=0)return Double.NaN;int best=-1;double bestScore=0;
+    for(int deg=0;deg<360;deg+=2){
+      if(!Double.isNaN(previous)){double d=Math.abs(Math.atan2(Math.sin(Math.toRadians(deg)-previous),Math.cos(Math.toRadians(deg)-previous)));if(d>Math.toRadians(85))continue;}
+      double a=Math.toRadians(deg),score=0;int n=0;
+      for(double rr=radius-tolerance;rr<=radius+tolerance;rr+=Math.max(1,tolerance/3)){
+        int x=(int)Math.round(ox+Math.cos(a)*rr),y=(int)Math.round(oy+Math.sin(a)*rr);
+        if(x<1||y<1||x>=b.getWidth()-1||y>=b.getHeight()-1)continue;
+        int color=b.getPixel(x,y),red=Color.red(color),green=Color.green(color),blue=Color.blue(color);
+        score+=Math.max(0,green-Math.max(red,blue));n++;
+      }
+      if(n>0&&score/n>bestScore){bestScore=score/n;best=deg;}
+    }return best<0||bestScore<13?Double.NaN:Math.toRadians(best);
+  }
+  private double videoRpm(double prev,double curr,double dt,double smooth){
+    if(dt<=0)return smooth;double d=curr-prev;while(d>Math.PI)d-=2*Math.PI;while(d< -Math.PI)d+=2*Math.PI;
+    double rpm=d/(dt/1000.0)*60/(2*Math.PI);if(Math.abs(rpm)>300)return smooth;return smooth==0?rpm:smooth*.65+rpm*.35;
+  }
+\n  private void startBetClock(){
     if(betTimer!=null)betTimer.cancel();
     betMillisRemaining=10000;
     if(metrics!=null){latestReport=buildReport();metrics.setText(latestReport);updateHud(latestReport);}
