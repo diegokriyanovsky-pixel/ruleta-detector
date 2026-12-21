@@ -64,8 +64,9 @@ final class BallTracker {
         }
       }
       int angularWidth=maxOffset-minOffset+1,radialWidth=maxR-minR+1;
-      // Reject long streaks, wheel lettering and broad reflections.
-      if(count<3||count>80||angularWidth>18||radialWidth>17)continue;
+      // A real ball image should form a compact blob in polar coordinates.
+      // Long radial/arc streaks and very thin reflections are rejected.
+      if(count<3||count>80||angularWidth>12||radialWidth>10||!compactShape(angularWidth,radialWidth))continue;
       double angle=Math.atan2(sy,sx);if(angle<0)angle+=2*Math.PI;
       if(finite(previous)&&angularDistance(angle,previous)>Math.toRadians(70))continue;
       double mean=brightness/count;
@@ -78,6 +79,11 @@ final class BallTracker {
     return finite(bestAngle)?new Result(bestAngle,bestConfidence,bestCount):null;
   }
 
+  static boolean compactShape(int angularWidth,int radialWidth){
+    if(angularWidth<1||radialWidth<1||angularWidth>12||radialWidth>10)return false;
+    double ratio=(double)Math.max(angularWidth,radialWidth)/Math.min(angularWidth,radialWidth);
+    return ratio<=3.0;
+  }
   private static double angularDistance(double a,double b){
     return Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
   }
