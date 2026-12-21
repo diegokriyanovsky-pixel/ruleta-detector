@@ -20,7 +20,6 @@ public class WheelCalibratorTest {
     assertTrue("radius: "+g.rx,Math.abs(g.rx-rx)<10);
     assertTrue("ellipse scale: "+g.verticalScale,Math.abs(g.verticalScale-(double)ry/rx)<0.12);
   }
-}
 
   @Test public void findsCloseUpWheelWithLowVerticalCenter() {
     int w=320,h=500,cx=160,cy=119,rx=128,ry=81;
@@ -37,3 +36,4 @@ public class WheelCalibratorTest {
     assertTrue(Math.abs(g.cy-cy)<12);
     assertTrue(Math.abs(g.rx-rx)<12);
   }
+}
