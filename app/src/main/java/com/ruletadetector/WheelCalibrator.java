@@ -58,7 +58,6 @@ final class WheelCalibrator {
                 int color=p.get(x,y),red=(color>>>16)&255,green=(color>>>8)&255,blue=color&255;
                 int lum=(red+green+blue)/3;
                 if(k==2){
-                  centerLum=lum;
                   if(red>100&&green>55&&red>green*1.08&&green>blue*1.15)gold++;
                 }
                 if(k>0)maxEdge=Math.max(maxEdge,Math.abs(lum-previousLum));
