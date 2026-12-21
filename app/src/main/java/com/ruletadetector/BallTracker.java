@@ -23,7 +23,7 @@ final class BallTracker {
     // Wait for a prior frame so only newly moving bright objects are candidates.
     if(!useMotion)return null;
     for(int a=0;a<angles;a++){
-      if(finite(previous)&&angularDistance(Math.toRadians(a),previous)>Math.toRadians(70))continue;
+      if(finite(previous)&&angularDistance(Math.toRadians(a),previous)>Math.toRadians(95))continue;
       double ar=Math.toRadians(a),co=Math.cos(ar),si=Math.sin(ar);
       for(int r=0;r<radial;r++){
         double rr=radius-tolerance+(2.0*tolerance*r/(radial-1));
@@ -32,11 +32,20 @@ final class BallTracker {
         int color=b.getPixel(x,y),red=Color.red(color),green=Color.green(color),blue=Color.blue(color);
         int bright=(red+green+blue)/3;
         int sat=Math.max(red,Math.max(green,blue))-Math.min(red,Math.min(green,blue));
+        // Compare a small neighborhood, not only the exact same pixel. A ball
+        // moves between frames, so same-pixel differencing mostly sees its edge
+        // and can fragment the candidate into isolated one-pixel detections.
         int motion=0;
-        if(useMotion){int old=prior.getPixel(x,y);motion=Math.abs(bright-(Color.red(old)+Color.green(old)+Color.blue(old))/3);}
+        for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){
+          int px=x+dx,py=y+dy;
+          if(px<0||py<0||px>=b.getWidth()||py>=b.getHeight())continue;
+          int old=prior.getPixel(px,py);
+          int oldLum=(Color.red(old)+Color.green(old)+Color.blue(old))/3;
+          motion=Math.max(motion,Math.abs(bright-oldLum));
+        }
         lum[a][r]=bright+Math.min(70,motion);
-        // A lower motion threshold retains a ball moving only a few pixels per frame.
-        hit[a][r]=bright>=140&&sat<=125&&(!useMotion||motion>=6);
+        // Require a meaningful local frame change to reject static reflections.
+        hit[a][r]=bright>=140&&sat<=125&&motion>=8;
       }
     }
 
@@ -68,7 +77,7 @@ final class BallTracker {
       // Long radial/arc streaks and very thin reflections are rejected.
       if(count<3||count>80||angularWidth>12||radialWidth>10||!compactShape(angularWidth,radialWidth))continue;
       double angle=Math.atan2(sy,sx);if(angle<0)angle+=2*Math.PI;
-      if(finite(previous)&&angularDistance(angle,previous)>Math.toRadians(70))continue;
+      if(finite(previous)&&angularDistance(angle,previous)>Math.toRadians(95))continue;
       double mean=brightness/count;
       double compactness=1.0/(1.0+Math.max(0,angularWidth-8)*0.035+Math.max(0,radialWidth-7)*0.025);
       double confidence=Math.min(1.0,Math.max(0,(mean-135)/90.0))
