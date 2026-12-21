@@ -192,25 +192,40 @@ public class MainActivity extends Activity {
       hudParams=new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT,type,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN|WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,PixelFormat.TRANSLUCENT);
       hudParams.gravity=Gravity.TOP|Gravity.START;
-      wm.addView(hudLayer,hudParams);overlayVisible=true;laser.setTracking(ballAngle,trackingValid);
+      wm.addView(hudLayer,hudParams);overlayVisible=true;laser.setTracking(ballAngle,wheelAngle,trackingValid);
     }catch(Exception e){Toast.makeText(this,"No se pudo activar el HUD: "+e.getMessage(),Toast.LENGTH_LONG).show();}
   }
-  private void updateHud(String report){if(overlayVisible&&hud!=null){hud.setText("RULETA TRACKER\n"+report);if(laser!=null)laser.setTracking(ballAngle,trackingValid);}}
+  private void updateHud(String report){if(overlayVisible&&hud!=null){hud.setText("RULETA TRACKER\n"+report);if(laser!=null)laser.setTracking(ballAngle,wheelAngle,trackingValid);}}
   private void removeHud(){try{if(hudLayer!=null)wm.removeView(hudLayer);}catch(Exception ignored){}hud=null;laser=null;hudLayer=null;overlayVisible=false;}
   private class LaserView extends View {
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-    private double angle=Double.NaN;private boolean valid=false;
+    private double ball=Double.NaN,wheel=Double.NaN;private boolean valid=false;
     LaserView(Context c){super(c);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
-    void setTracking(double a,boolean v){angle=a;valid=v;invalidate();}
+    void setTracking(double b,double w,boolean v){ball=b;wheel=w;valid=v;invalidate();}
     @Override protected void onDraw(Canvas c){
-      super.onDraw(c);if(!valid||Double.isNaN(angle))return;
+      super.onDraw(c);
       double centerX=getWidth()*val(cx,50)/100.0,centerY=getHeight()*val(cy,50)/100.0;
-      double radius=getWidth()*val(rad,35)/100.0*val(ballBand,94)/100.0;
-      double x=centerX+Math.cos(angle)*radius,y=centerY+Math.sin(angle)*radius;
-      p.setColor(0xFFFFD54F);p.setStrokeWidth(3f);p.setStyle(Paint.Style.STROKE);
-      c.drawLine((float)centerX,(float)centerY,(float)x,(float)y,p);
-      p.setColor(0xFFFF5252);p.setStyle(Paint.Style.FILL);c.drawCircle((float)x,(float)y,10f,p);
-      p.setColor(0xAAFFFFFF);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2f);c.drawCircle((float)x,(float)y,15f,p);
+      double outerRadius=getWidth()*val(rad,35)/100.0;
+      double ballRadius=outerRadius*val(ballBand,94)/100.0;
+      double wheelRadius=outerRadius*val(wheelBand,78)/100.0;
+      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2f);p.setColor(0x66FFD54F);
+      c.drawCircle((float)centerX,(float)centerY,(float)ballRadius,p);
+      p.setColor(0x5580CBC4);p.setStrokeWidth(2f);
+      c.drawCircle((float)centerX,(float)centerY,(float)wheelRadius,p);
+      if(!valid||Double.isNaN(ball))return;
+      double bx=centerX+Math.cos(ball)*ballRadius,by=centerY+Math.sin(ball)*ballRadius;
+      p.setColor(0xFFFFD54F);p.setStrokeWidth(3.5f);p.setStyle(Paint.Style.STROKE);
+      c.drawLine((float)centerX,(float)centerY,(float)bx,(float)by,p);
+      p.setColor(0xAAFFD54F);p.setStrokeWidth(5f);
+      c.drawArc((float)(centerX-ballRadius),(float)(centerY-ballRadius),(float)(centerX+ballRadius),(float)(centerY+ballRadius),
+        (float)Math.toDegrees(ball)-12f,24f,false,p);
+      p.setStyle(Paint.Style.FILL);p.setColor(0xFFB9F6CA);p.setShadowLayer(18f,0,0,0xFF00E676);
+      c.drawCircle((float)bx,(float)by,9f,p);p.clearShadowLayer();
+      if(!Double.isNaN(wheel)){
+        double wx=centerX+Math.cos(wheel)*wheelRadius,wy=centerY+Math.sin(wheel)*wheelRadius;
+        p.setColor(0xFF00E676);p.setStyle(Paint.Style.FILL);p.setShadowLayer(14f,0,0,0xFF00E676);
+        c.drawCircle((float)wx,(float)wy,7f,p);p.clearShadowLayer();
+      }
     }
   }
   private void refresh(String s){state.setText("Estado: "+s);}
