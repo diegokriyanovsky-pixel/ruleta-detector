@@ -59,8 +59,8 @@ public class MainActivity extends Activity {
     ScrollView sc=new ScrollView(this);LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(22,24,22,24);root.setBackgroundColor(Color.rgb(12,18,27));sc.addView(root);
     TextView h=new TextView(this);h.setText("RULETA TRACKER · EXPERIMENTAL");h.setTextSize(23);h.setTextColor(Color.WHITE);h.setGravity(Gravity.CENTER);root.addView(h);
     TextView desc=new TextView(this);desc.setText("Prototipo experimental para Roulette 3 - Macao de Pragmatic Play. Seguimiento visual de bola en desarrollo; requiere calibración y pruebas reales.");desc.setTextColor(Color.LTGRAY);desc.setPadding(0,12,0,14);root.addView(desc);
-    cx=field(root,"Centro X (% ancho)","50");cy=field(root,"Centro Y (% alto)","50");rad=field(root,"Radio exterior (% ancho)","35");
-    ballBand=field(root,"Anillo de bola (% del radio)","94");wheelBand=field(root,"Anillo de rueda (% del radio)","78");
+    cx=field(root,"Centro X (% ancho)","50");cy=field(root,"Centro Y (% alto)","50");rad=field(root,"Radio exterior (% ancho)","38");
+    ballBand=field(root,"Anillo de bola (% del radio)","76");wheelBand=field(root,"Anillo de rueda (% del radio)","94");
     zeroAngle=field(root,"Ángulo del bolsillo CERO (grados)","0");
     dropFactor=field(root,"Factor experimental de desaceleración (0,90 a 0,999)","0.985");
     Button calibrate=new Button(this);calibrate.setText("MOSTRAR AYUDA DE CALIBRACIÓN");root.addView(calibrate);
@@ -109,7 +109,7 @@ public class MainActivity extends Activity {
     Intent svc=new Intent(this,CaptureService.class);svc.setAction(CaptureService.ACTION_START);
     svc.putExtra("resultCode",c);svc.putExtra("resultData",data);
     svc.putExtra("centerX",val(cx,50));svc.putExtra("centerY",val(cy,50));
-    svc.putExtra("outerRadius",val(rad,35));svc.putExtra("ballBand",val(ballBand,94));svc.putExtra("wheelBand",val(wheelBand,78));
+    svc.putExtra("outerRadius",val(rad,38));svc.putExtra("ballBand",val(ballBand,76));svc.putExtra("wheelBand",val(wheelBand,94));
     try{
       if(Build.VERSION.SDK_INT>=26)startForegroundService(svc);else startService(svc);
       running=true;frames=0;ballRpm=0;wheelRpm=0;lastBall=Double.NaN;lastWheel=Double.NaN;
