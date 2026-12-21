@@ -13,26 +13,37 @@ final class BallTracker {
   }
 
   static Result detect(Bitmap current,Bitmap prior,double cx,double cy,double radius,double tolerance,double previous) {
-    return detect(current,prior,cx,cy,radius,tolerance,previous,1.0);
+    return detect(current,prior,cx,cy,radius,tolerance,previous,1.0,Double.NaN);
   }
   static Result detect(Bitmap current,Bitmap prior,double cx,double cy,double radius,double tolerance,double previous,double verticalScale) {
     if(current==null||prior==null||current.getWidth()!=prior.getWidth()||current.getHeight()!=prior.getHeight())return null;
     int w=current.getWidth(),h=current.getHeight();
-    return detectSource((x,y)->current.getPixel(x,y),(x,y)->prior.getPixel(x,y),w,h,cx,cy,radius,tolerance,previous,verticalScale);
+    return detect(current,prior,cx,cy,radius,tolerance,previous,verticalScale,Double.NaN);
+  }
+
+  static Result detect(Bitmap current,Bitmap prior,double cx,double cy,double radius,double tolerance,double previous,double verticalScale,double expectedAngle) {
+    if(current==null||prior==null||current.getWidth()!=prior.getWidth()||current.getHeight()!=prior.getHeight())return null;
+    int w=current.getWidth(),h=current.getHeight();
+    return detectSource((x,y)->current.getPixel(x,y),(x,y)->prior.getPixel(x,y),w,h,cx,cy,radius,tolerance,previous,verticalScale,expectedAngle);
   }
 
   interface PixelSource { int get(int x,int y); }
 
   // Pure-Java entry point: the exact production detector is exercised by unit tests.
   static Result detectPixels(int[] now,int[] before,int width,int height,double cx,double cy,double radius,double tolerance,double previous) {
-    return detectPixels(now,before,width,height,cx,cy,radius,tolerance,previous,1.0);
+    return detectPixels(now,before,width,height,cx,cy,radius,tolerance,previous,1.0,Double.NaN);
   }
   static Result detectPixels(int[] now,int[] before,int width,int height,double cx,double cy,double radius,double tolerance,double previous,double verticalScale) {
     if(now==null||before==null||width<=0||height<=0||now.length!=width*height||before.length!=width*height)return null;
-    return detectSource((x,y)->now[y*width+x],(x,y)->before[y*width+x],width,height,cx,cy,radius,tolerance,previous,verticalScale);
+    return detectPixels(now,before,width,height,cx,cy,radius,tolerance,previous,verticalScale,Double.NaN);
   }
 
-  private static Result detectSource(PixelSource now,PixelSource before,int width,int height,double cx,double cy,double radius,double tolerance,double previous,double verticalScale) {
+  static Result detectPixels(int[] now,int[] before,int width,int height,double cx,double cy,double radius,double tolerance,double previous,double verticalScale,double expectedAngle) {
+    if(now==null||before==null||width<=0||height<=0||now.length!=width*height||before.length!=width*height)return null;
+    return detectSource((x,y)->now[y*width+x],(x,y)->before[y*width+x],width,height,cx,cy,radius,tolerance,previous,verticalScale,expectedAngle);
+  }
+
+  private static Result detectSource(PixelSource now,PixelSource before,int width,int height,double cx,double cy,double radius,double tolerance,double previous,double verticalScale,double expectedAngle) {
     if(width<=0||height<=0||radius<=0||tolerance<3||!finite(cx)||!finite(cy)||!finite(radius)||!finite(tolerance)||!finite(verticalScale)||verticalScale<=0||verticalScale>2)return null;
     final int angles=720;
     // Scale radial sampling for the compressed ellipse axis. Oversampling creates artificially
@@ -87,7 +98,8 @@ final class BallTracker {
       double mean=brightness/count;
       double compactness=1.0/(1.0+Math.max(0,angularWidth-8)*0.035+Math.max(0,radialWidth-7)*0.025);
       double confidence=Math.min(1.0,Math.max(0,(mean-135)/90.0))*Math.min(1.0,count/8.0)*compactness;
-      double score=confidence*Math.sqrt(count)*compactness;
+      double continuity=finite(expectedAngle)?1.0/(1.0+angularDistance(angle,expectedAngle)*1.8):1.0;
+      double score=confidence*Math.sqrt(count)*compactness*continuity;
       if(score>best){best=score;bestAngle=angle;bestConfidence=confidence;bestCount=count;}
     }
     return finite(bestAngle)?new Result(bestAngle,bestConfidence,bestCount):null;
