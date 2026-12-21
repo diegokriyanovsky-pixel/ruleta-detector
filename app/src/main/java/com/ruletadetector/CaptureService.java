@@ -31,7 +31,7 @@ public class CaptureService extends Service {
   private VirtualDisplay display;
   private ImageReader reader;
   private Handler handler;
-  private int width,height,dpi,frames,ballSamples=0,wheelSamples=0;
+  private int width,height,dpi,frames,ballSamples=0,wheelSamples=0,ballMisses=0,wheelMisses=0;
   private double cx,cy,outer,ballBand,wheelBand,lastBall=Double.NaN,lastWheel=Double.NaN,ballRpm=0,wheelRpm=0,ballAccel=0,wheelAccel=0,previousBallRpm=0,previousWheelRpm=0;
   private long lastBallNs=0,lastWheelNs=0;
   private int[] previousSignature=null;
@@ -59,7 +59,7 @@ public class CaptureService extends Service {
       projection=((MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE)).getMediaProjection(result,data);
       projection.registerCallback(new MediaProjection.Callback(){@Override public void onStop(){stopSelf();}},handler);
       display=projection.createVirtualDisplay("RuletaTrackerCapture",width,height,dpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,handler);
-      active=true;frames=0;ballSamples=0;wheelSamples=0;lastBallNs=0;lastWheelNs=0;lastBall=Double.NaN;lastWheel=Double.NaN;ballRpm=0;wheelRpm=0;ballAccel=0;wheelAccel=0;previousBallRpm=0;previousWheelRpm=0;previousSignature=null;if(previousFrame!=null){previousFrame.recycle();previousFrame=null;}handler.post(loop);
+      active=true;frames=0;ballSamples=0;wheelSamples=0;ballMisses=0;wheelMisses=0;lastBallNs=0;lastWheelNs=0;lastBall=Double.NaN;lastWheel=Double.NaN;ballRpm=0;wheelRpm=0;ballAccel=0;wheelAccel=0;previousBallRpm=0;previousWheelRpm=0;previousSignature=null;if(previousFrame!=null){previousFrame.recycle();previousFrame=null;}handler.post(loop);
     }catch(Exception ex){android.util.Log.e("RuletaTracker","No se pudo iniciar captura",ex);stopSelf();}
     return START_NOT_STICKY;
   }
@@ -94,21 +94,23 @@ public class CaptureService extends Service {
           if(ball!=null){ba=ball.angle;ballConfidence=ball.confidence;}
           wa=greenPeak(bm,cx,cy,outer*wheelBand,Math.max(3,outer*.035),lastWheel);
           if(!Double.isNaN(ba)){
+            ballMisses=0;
             if(lastBallNs>0&&!Double.isNaN(lastBall)){
               double dt=(now-lastBallNs)/1e9;previousBallRpm=ballRpm;
               ballRpm=update(lastBall,ba,dt,ballRpm);ballSamples++;
               if(dt>0&&dt<1.5)ballAccel=(ballRpm-previousBallRpm)/dt;
             }
             lastBall=ba;lastBallNs=now;
-          }
+          }else if(++ballMisses>=3){lastBall=Double.NaN;lastBallNs=0;ballSamples=0;ballRpm=0;ballAccel=0;previousBallRpm=0;}
           if(!Double.isNaN(wa)){
+            wheelMisses=0;
             if(lastWheelNs>0&&!Double.isNaN(lastWheel)){
               double dt=(now-lastWheelNs)/1e9;previousWheelRpm=wheelRpm;
               wheelRpm=update(lastWheel,wa,dt,wheelRpm);wheelSamples++;
               if(dt>0&&dt<1.5)wheelAccel=(wheelRpm-previousWheelRpm)/dt;
             }
             lastWheel=wa;lastWheelNs=now;
-          }
+          }else if(++wheelMisses>=3){lastWheel=Double.NaN;lastWheelNs=0;wheelSamples=0;wheelRpm=0;wheelAccel=0;previousWheelRpm=0;}
         }
         frames++;
         if(previousFrame!=null)previousFrame.recycle();
