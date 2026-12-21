@@ -20,6 +20,24 @@ public class BallTrackerTest {
     }
   }
 
+  @Test public void detectsBallOnPerspectiveEllipse() {
+    int[] prior=new int[W*H],current=new int[W*H];
+    java.util.Arrays.fill(prior,0xFF303030);
+    java.util.Arrays.fill(current,0xFF303030);
+    drawEllipseBall(prior,25);
+    drawEllipseBall(current,45);
+    BallTracker.Result result=BallTracker.detectPixels(current,prior,W,H,160,160,105,10,Double.NaN,0.68);
+    assertNotNull("ball on a perspective ellipse should be detected",result);
+    assertTrue("ellipse-normalized angle should be followed: "+Math.toDegrees(result.angle),
+      Math.abs(Math.toDegrees(result.angle)-45)<7);
+  }
+  private void drawEllipseBall(int[] p,double degrees){
+    double a=Math.toRadians(degrees);
+    int x=160+(int)Math.round(Math.cos(a)*105),y=160+(int)Math.round(Math.sin(a)*105*0.68);
+    for(int yy=y-5;yy<=y+5;yy++)for(int xx=x-5;xx<=x+5;xx++)
+      if((xx-x)*(xx-x)+(yy-y)*(yy-y)<=25)p[yy*W+xx]=0xFFFFFFFF;
+  }
+
   @Test public void followsMovingBrightObjectBetweenFrames(){
     int[] prior=frameAt(25,false),current=frameAt(45,false);
     BallTracker.Result result=BallTracker.detectPixels(current,prior,W,H,160,160,105,10,Double.NaN);
