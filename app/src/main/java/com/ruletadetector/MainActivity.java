@@ -134,7 +134,7 @@ public class MainActivity extends Activity {
       forecast="CENTRO: "+EUROPEAN[pi]+" | VECINOS: "+EUROPEAN[(pi+36)%37]+", "+EUROPEAN[(pi+35)%37]+" · "+EUROPEAN[(pi+1)%37]+", "+EUROPEAN[(pi+2)%37]+" (estimación angular experimental; no confirma el bolsillo de caída)";
     }
     return String.format(Locale.US,
-      "Fotogramas: %d\\nBola: %s | %.1f RPM · %s\\nDesaceleración bola: %.1f RPM/s\\nCero verde: %s | %.1f RPM · %s\\nDesaceleración rueda: %.1f RPM/s\\nVelocidad angular relativa: %.1f RPM\\nÁngulo relativo a referencia: %s\\nReferencia de bolsillo: %s\\nSeguimiento: %s | confianza visual: %.0f%%\\nPredicción de caída: %s\\n\\nCentro: %.0f%%, %.0f%% · Radio: %.0f%%",
+      "Fotogramas: %d\\nBola: %s | %.1f RPM · %s\\nDesaceleración bola: %.1f RPM/s\\nCero verde: %s | %.1f RPM · %s\\nDesaceleración rueda: %.1f RPM/s\\nVelocidad angular relativa: %.1f RPM\\nÁngulo relativo a referencia: %s\\nReferencia de bolsillo: %s\\nSeguimiento: %s | confianza visual: %.0f%%\\nEstimación angular al cierre de apuestas: %s\\n\\nCentro: %.0f%%, %.0f%% · Radio: %.0f%%",
       frames,angle(ballAngle),ballRpm,direction(ballRpm),ballAccel,angle(wheelAngle),wheelRpm,direction(wheelRpm),wheelAccel,ballRpm-wheelRpm,
       Double.isNaN(rel)?"sin lectura":String.format(Locale.US,"%.1f°",rel),number,
       trackingValid?"objeto luminoso seguido (no confirmado como bola)":"sin seguimiento fiable",
