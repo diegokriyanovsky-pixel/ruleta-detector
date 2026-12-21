@@ -30,6 +30,8 @@ jobs:
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0"
+      - name: Ejecutar pruebas del detector
+        run: gradle testDebugUnitTest
       - name: Compilar aplicación
         run: gradle assembleDebug
       - name: Guardar APK
