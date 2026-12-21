@@ -85,15 +85,23 @@ public class MainActivity extends Activity {
     @Override public void onReceive(Context context,Intent intent){
       if(!CaptureService.ACTION_DATA.equals(intent.getAction()))return;
       frames=intent.getIntExtra("frames",frames);
-      trackingValid=intent.getBooleanExtra("trackingValid",false);
+      boolean serviceTracking=intent.getBooleanExtra("trackingValid",false);
       boolean sceneChanged=intent.getBooleanExtra("sceneChanged",false);
-      ballAngle=Math.toRadians(intent.getDoubleExtra("ballAngle",Double.NaN));
-      wheelAngle=Math.toRadians(intent.getDoubleExtra("wheelAngle",Double.NaN));
+      double ba=intent.getDoubleExtra("ballAngle",Double.NaN);
+      double wa=intent.getDoubleExtra("wheelAngle",Double.NaN);
+      ballAngle=finite(ba)?Math.toRadians(ba):Double.NaN;
+      wheelAngle=finite(wa)?Math.toRadians(wa):Double.NaN;
       ballConfidence=intent.getDoubleExtra("ballConfidence",0);
       ballAccel=intent.getDoubleExtra("ballAccel",0);
       wheelAccel=intent.getDoubleExtra("wheelAccel",0);
       ballRpm=intent.getDoubleExtra("ballRpm",0);
       wheelRpm=intent.getDoubleExtra("wheelRpm",0);
+      if(!finite(ballAccel))ballAccel=0;
+      if(!finite(wheelAccel))wheelAccel=0;
+      if(!finite(ballRpm))ballRpm=0;
+      if(!finite(wheelRpm))wheelRpm=0;
+      if(!finite(ballConfidence))ballConfidence=0;
+      trackingValid=serviceTracking&&finite(ballAngle)&&finite(wheelAngle)&&ballConfidence>=0.20;
       String out=buildReport();if(sceneChanged)out="CAMBIO DE CÁMARA: recalibrando...\\n"+out;metrics.setText(out);latestReport=out;updateHud(out);
     }
   };
@@ -126,12 +134,14 @@ public class MainActivity extends Activity {
       number=Integer.toString(EUROPEAN[ix])+" (referencia angular, no bolsillo confirmado)";
     }
     String forecast="Sin datos suficientes";
-    if(trackingValid&&betClockRunning&&!Double.isNaN(rel)&&betMillisRemaining>0){
+    if(trackingValid&&betClockRunning&&finite(rel)&&finite(ballRpm)&&finite(wheelRpm)&&finite(ballAccel)&&finite(wheelAccel)&&betMillisRemaining>0){
       double t=betMillisRemaining/1000.0;
       double relativeAccel=Math.max(-40,Math.min(40,ballAccel-wheelAccel));
       double projected=normalize(rel+(ballRpm-wheelRpm)*6.0*t+0.5*relativeAccel*6.0*t*t);
-      int pi=((int)Math.round(projected/360.0*37))%37;
-      forecast="CENTRO: "+EUROPEAN[pi]+" | VECINOS: "+EUROPEAN[(pi+36)%37]+", "+EUROPEAN[(pi+35)%37]+" · "+EUROPEAN[(pi+1)%37]+", "+EUROPEAN[(pi+2)%37]+" (estimación angular experimental; no confirma el bolsillo de caída)";
+      if(finite(projected)){
+        int pi=((int)Math.round(projected/360.0*37))%37;
+        forecast="CENTRO: "+EUROPEAN[pi]+" | VECINOS: "+EUROPEAN[(pi+36)%37]+", "+EUROPEAN[(pi+35)%37]+" · "+EUROPEAN[(pi+1)%37]+", "+EUROPEAN[(pi+2)%37]+" (estimación angular experimental; no confirma el bolsillo de caída)";
+      }
     }
     return String.format(Locale.US,
       "Fotogramas: %d\\nBola: %s | %.1f RPM · %s\\nDesaceleración bola: %.1f RPM/s\\nCero verde: %s | %.1f RPM · %s\\nDesaceleración rueda: %.1f RPM/s\\nVelocidad angular relativa: %.1f RPM\\nÁngulo relativo a referencia: %s\\nReferencia de bolsillo: %s\\nSeguimiento: %s | confianza visual: %.0f%%\\nEstimación angular al cierre de apuestas: %s\\n\\nCentro: %.0f%%, %.0f%% · Radio: %.0f%%",
@@ -263,7 +273,8 @@ public class MainActivity extends Activity {
     }.start();
   }
   private String direction(double rpm){if(Double.isNaN(rpm)||Math.abs(rpm)<0.5)return "sin lectura";return rpm>0?"horario":"antihorario";}
-  private double normalize(double d){d%=360;if(d<0)d+=360;return d;}
+  private boolean finite(double v){return !Double.isNaN(v)&&!Double.isInfinite(v);}
+  private double normalize(double d){if(!finite(d))return Double.NaN;d%=360;if(d<0)d+=360;return d;}
   private String angle(double a){return Double.isNaN(a)?"sin objetivo estable":String.format(Locale.US,"%.1f°",normalize(Math.toDegrees(a)));}
   private double peak(Bitmap b,double ox,double oy,double radius,double tolerance){
     if(radius<=0||tolerance<=0)return Double.NaN;int best=-1;double bestScore=0;
