@@ -80,7 +80,7 @@ public class CaptureService extends Service {
         }else{
           BallTracker.Result ball=BallTracker.detect(bm,cx,cy,outer*ballBand,Math.max(3,outer*.018),lastBall);
           if(ball!=null){ba=ball.angle;ballConfidence=ball.confidence;}
-          wa=peak(bm,cx,cy,outer*wheelBand,Math.max(2,outer*.025),lastWheel);
+          wa=greenPeak(bm,cx,cy,outer*wheelBand,Math.max(3,outer*.035),lastWheel);
           if(lastNs>0){double dt=(now-lastNs)/1e9;previousBallRpm=ballRpm;ballRpm=update(lastBall,ba,dt,ballRpm);wheelRpm=update(lastWheel,wa,dt,wheelRpm);if(dt>0&&dt<1.0&&!Double.isNaN(ba)&&!Double.isNaN(lastBall))ballAccel=(ballRpm-previousBallRpm)/dt;}
           lastBall=ba;lastWheel=wa;lastNs=now;
         }
@@ -103,6 +103,28 @@ public class CaptureService extends Service {
   private int signatureDistance(int[] a,int[] b){
     long sum=0;for(int i=0;i<a.length;i++)sum+=Math.abs(a[i]-b[i]);
     return (int)(sum/a.length);
+  }
+  // Locate the green zero marker using color contrast rather than generic brightness.
+  private double greenPeak(Bitmap b,double ox,double oy,double radius,double tolerance,double previous){
+    if(radius<=0)return Double.NaN;
+    int best=-1;double bestScore=0;
+    for(int deg=0;deg<360;deg+=1){
+      if(!Double.isNaN(previous)){
+        double delta=Math.abs(Math.atan2(Math.sin(Math.toRadians(deg)-previous),Math.cos(Math.toRadians(deg)-previous)));
+        if(delta>Math.toRadians(85))continue;
+      }
+      double a=Math.toRadians(deg),score=0;int n=0;
+      for(double rr=radius-tolerance;rr<=radius+tolerance;rr+=Math.max(1,tolerance/3)){
+        int x=(int)Math.round(ox+Math.cos(a)*rr),y=(int)Math.round(oy+Math.sin(a)*rr);
+        if(x<1||y<1||x>=b.getWidth()-1||y>=b.getHeight()-1)continue;
+        for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){
+          int color=b.getPixel(x+dx,y+dy),red=Color.red(color),green=Color.green(color),blue=Color.blue(color);
+          score+=Math.max(0,green-Math.max(red,blue))+Math.max(0,green-90)*0.15;n++;
+        }
+      }
+      if(n>0){score/=n;if(score>bestScore){bestScore=score;best=deg;}}
+    }
+    return best<0||bestScore<13?Double.NaN:Math.toRadians(best);
   }
   private double peak(Bitmap b,double ox,double oy,double radius,double tolerance,double previous){
     if(radius<=0)return Double.NaN;int best=-1;double bestScore=0;
