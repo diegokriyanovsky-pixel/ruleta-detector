@@ -168,7 +168,7 @@ public class MainActivity extends Activity {
         retriever.setDataSource(this,uri);
         String dur=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
         durationUs=(dur==null?0:Long.parseLong(dur))*1000L;
-        double centerX=val(cx,50),centerY=val(cy,28),radius=val(rad,29);
+        double centerX=val(cx,50),centerY=val(cy,36.5),radius=val(rad,24);
         double ox=0,oy=0,outerRadius=0;
         int[] prevSig=null;
         for(long us=0;us<durationUs;us+=100000L){
