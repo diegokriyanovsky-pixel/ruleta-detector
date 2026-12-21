@@ -5,7 +5,7 @@ import static org.junit.Assert.*;
 
 public class WheelCalibratorTest {
   @Test public void findsEllipseCenterRadiusAndPerspectiveScale() {
-    int w=320,h=320,cx=160,cy=132,rx=105,ry=69;
+    int w=320,h=320,cx=160,cy=132,rx=80,ry=52;
     int[] pixels=new int[w*h];
     java.util.Arrays.fill(pixels,0xFF202020);
     for(int y=0;y<h;y++)for(int x=0;x<w;x++){
