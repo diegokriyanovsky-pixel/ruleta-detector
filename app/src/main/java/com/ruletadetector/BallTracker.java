@@ -28,7 +28,7 @@ final class BallTracker {
 
   private static Result detectSource(PixelSource now,PixelSource before,int width,int height,double cx,double cy,double radius,double tolerance,double previous) {
     if(width<=0||height<=0||radius<=0||tolerance<3||!finite(cx)||!finite(cy)||!finite(radius)||!finite(tolerance))return null;
-    final int angles=720,radial=17;
+    final int angles=720,radial=33;
     boolean[][] hit=new boolean[angles][radial];
     int[][] lum=new int[angles][radial];
     for(int a=0;a<angles;a++){
