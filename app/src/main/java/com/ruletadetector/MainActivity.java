@@ -172,9 +172,9 @@ public class MainActivity extends Activity {
           if(cut){sceneCuts++;lastBallVideo=Double.NaN;lastWheelVideo=Double.NaN;lastBallUs=0;lastWheelUs=0;}
           else{
             double ba=Double.NaN,wa=Double.NaN;
-            BallTracker.Result br=BallTracker.detect(frame,previous,ox,oy,outerRadius*val(ballBand,94)/100.0,Math.max(3,outerRadius*.018),lastBallVideo);
+            BallTracker.Result br=BallTracker.detect(frame,previous,ox,oy,outerRadius*val(ballBand,76)/100.0,Math.max(3,outerRadius*.018),lastBallVideo);
             if(br!=null){ba=br.angle;ballHits++;confidenceSum+=br.confidence;}
-            wa=videoGreenPeak(frame,ox,oy,outerRadius*val(wheelBand,78)/100.0,Math.max(3,outerRadius*.035),lastWheelVideo);
+            wa=videoGreenPeak(frame,ox,oy,outerRadius*val(wheelBand,94)/100.0,Math.max(3,outerRadius*.035),lastWheelVideo);
             if(!Double.isNaN(wa))wheelHits++;
             if(!Double.isNaN(ba)){if(lastBallUs>0&&!Double.isNaN(lastBallVideo)){double dt=(us-lastBallUs)/1e6;ballVideoRpm=videoRpm(lastBallVideo,ba,dt,ballVideoRpm);}lastBallVideo=ba;lastBallUs=us;}
             if(!Double.isNaN(wa)){if(lastWheelUs>0&&!Double.isNaN(lastWheelVideo)){double dt=(us-lastWheelUs)/1e6;wheelVideoRpm=videoRpm(lastWheelVideo,wa,dt,wheelVideoRpm);}lastWheelVideo=wa;lastWheelUs=us;}
