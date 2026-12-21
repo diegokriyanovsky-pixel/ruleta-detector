@@ -4,20 +4,60 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class BallTrackerTest {
-  @Test public void acceptsCompactBallCandidates() {
-    assertTrue(BallTracker.compactShape(5, 4));
-    assertTrue(BallTracker.compactShape(8, 5));
-    assertTrue(BallTracker.compactShape(3, 3));
+  private static final int W=320,H=320;
+  private int[] frameAt(double degrees,boolean stationaryReflection){
+    int[] p=new int[W*H];
+    java.util.Arrays.fill(p,0xFF303030);
+    drawBall(p,degrees);
+    if(stationaryReflection)drawBall(p,210);
+    return p;
+  }
+  private void drawBall(int[] p,double degrees){
+    double a=Math.toRadians(degrees);
+    int cx=160+(int)Math.round(Math.cos(a)*105),cy=160+(int)Math.round(Math.sin(a)*105);
+    for(int y=cy-5;y<=cy+5;y++)for(int x=cx-5;x<=cx+5;x++){
+      if((x-cx)*(x-cx)+(y-cy)*(y-cy)<=25)p[y*W+x]=0xFFFFFFFF;
+    }
   }
 
-  @Test public void rejectsRadialAndAngularStreaks() {
-    assertFalse(BallTracker.compactShape(3, 10));
-    assertFalse(BallTracker.compactShape(12, 2));
-    assertFalse(BallTracker.compactShape(18, 5));
+  @Test public void followsMovingBrightObjectBetweenFrames(){
+    int[] prior=frameAt(25,false),current=frameAt(45,false);
+    BallTracker.Result result=BallTracker.detectPixels(current,prior,W,H,160,160,105,10,Double.NaN);
+    assertNotNull("moving bright object should be detected",result);
+    double degrees=Math.toDegrees(result.angle);
+    assertTrue("detected angle should follow the moved object: "+degrees,Math.abs(degrees-45)<7);
+    assertTrue(result.confidence>0);
+    assertTrue(result.pixels>=3);
   }
 
-  @Test public void rejectsOversizedComponents() {
-    assertFalse(BallTracker.compactShape(13, 4));
-    assertFalse(BallTracker.compactShape(4, 11));
+  @Test public void rejectsStationaryBrightReflection(){
+    int[] prior=frameAt(210,true),current=frameAt(210,true);
+    assertNull(BallTracker.detectPixels(current,prior,W,H,160,160,105,10,Double.NaN));
+  }
+
+  @Test public void respectsTrackingAngleGate(){
+    int[] prior=frameAt(20,false),current=frameAt(160,false);
+    assertNull(BallTracker.detectPixels(current,prior,W,H,160,160,105,10,Math.toRadians(0)));
+  }
+
+  @Test public void rejectsInvalidPixelBuffers(){
+    assertNull(BallTracker.detectPixels(new int[4],new int[4],2,2,1,1,0,2,Double.NaN));
+  }
+
+  @Test public void acceptsCompactBallCandidates(){
+    assertTrue(BallTracker.compactShape(5,4));
+    assertTrue(BallTracker.compactShape(8,5));
+    assertTrue(BallTracker.compactShape(3,3));
+  }
+
+  @Test public void rejectsRadialAndAngularStreaks(){
+    assertFalse(BallTracker.compactShape(3,10));
+    assertFalse(BallTracker.compactShape(12,2));
+    assertFalse(BallTracker.compactShape(18,5));
+  }
+
+  @Test public void rejectsOversizedComponents(){
+    assertFalse(BallTracker.compactShape(13,4));
+    assertFalse(BallTracker.compactShape(4,11));
   }
 }
