@@ -52,8 +52,8 @@ public class CaptureService extends Service {
       if(data==null)throw new IllegalStateException("Falta autorización de captura");
       DisplayMetrics dm=new DisplayMetrics();((WindowManager)getSystemService(WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(dm);
       width=dm.widthPixels;height=dm.heightPixels;dpi=dm.densityDpi;
-      cx=width*intent.getDoubleExtra("centerX",50)/100.0;cy=height*intent.getDoubleExtra("centerY",28)/100.0;
-      outer=width*intent.getDoubleExtra("outerRadius",29)/100.0;
+      cx=width*intent.getDoubleExtra("centerX",50)/100.0;cy=height*intent.getDoubleExtra("centerY",36.5)/100.0;
+      outer=width*intent.getDoubleExtra("outerRadius",24)/100.0;
       ballBand=intent.getDoubleExtra("ballBand",100)/100.0;wheelBand=intent.getDoubleExtra("wheelBand",83)/100.0;
       reader=ImageReader.newInstance(width,height,android.graphics.PixelFormat.RGBA_8888,3);
       projection=((MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE)).getMediaProjection(result,data);
@@ -90,9 +90,9 @@ public class CaptureService extends Service {
         if(sceneChanged){
           lastBall=Double.NaN;lastWheel=Double.NaN;lastBallNs=0;lastWheelNs=0;ballSamples=0;wheelSamples=0;ballRpm=0;wheelRpm=0;ballAccel=0;wheelAccel=0;previousBallRpm=0;previousWheelRpm=0;
         }else{
-          BallTracker.Result ball=BallTracker.detect(bm,previousFrame,cx,cy,outer*ballBand,Math.max(8,outer*.30),lastBall);
+          BallTracker.Result ball=BallTracker.detect(bm,previousFrame,cx,cy,outer*ballBand,Math.max(8,outer*.30),lastBall,0.68);
           if(ball!=null){ba=ball.angle;ballConfidence=ball.confidence;}
-          wa=greenPeak(bm,cx,cy,outer*wheelBand,Math.max(3,outer*.035),lastWheel);
+          wa=greenPeak(bm,cx,cy,outer*wheelBand,Math.max(3,outer*.035),lastWheel,0.68);
           if(!Double.isNaN(ba)){
             ballMisses=0;
             if(lastBallNs>0&&!Double.isNaN(lastBall)){
@@ -136,7 +136,7 @@ public class CaptureService extends Service {
     return (int)(sum/a.length);
   }
   // Locate the green zero marker using color contrast rather than generic brightness.
-  private double greenPeak(Bitmap b,double ox,double oy,double radius,double tolerance,double previous){
+  private double greenPeak(Bitmap b,double ox,double oy,double radius,double tolerance,double previous,double verticalScale){
     if(radius<=0||tolerance<2)return Double.NaN;
     // Score actual green pixels in a narrow radial band. Averaging the whole
     // circumference hid the small moving zero marker and favored green UI.
@@ -148,7 +148,7 @@ public class CaptureService extends Service {
       }
       double a=Math.toRadians(deg),co=Math.cos(a),si=Math.sin(a);
       for(double rr=radius-tolerance;rr<=radius+tolerance;rr+=Math.max(1,tolerance/5)){
-        int x=(int)Math.round(ox+co*rr),y=(int)Math.round(oy+si*rr);
+        int x=(int)Math.round(ox+co*rr),y=(int)Math.round(oy+si*rr*verticalScale);
         if(x<2||y<2||x>=b.getWidth()-2||y>=b.getHeight()-2)continue;
         int localBest=0;
         for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){
