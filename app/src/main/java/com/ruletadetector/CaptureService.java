@@ -52,9 +52,9 @@ public class CaptureService extends Service {
       if(data==null)throw new IllegalStateException("Falta autorización de captura");
       DisplayMetrics dm=new DisplayMetrics();((WindowManager)getSystemService(WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(dm);
       width=dm.widthPixels;height=dm.heightPixels;dpi=dm.densityDpi;
-      cx=width*intent.getDoubleExtra("centerX",50)/100.0;cy=height*intent.getDoubleExtra("centerY",50)/100.0;
-      outer=width*intent.getDoubleExtra("outerRadius",35)/100.0;
-      ballBand=intent.getDoubleExtra("ballBand",76)/100.0;wheelBand=intent.getDoubleExtra("wheelBand",94)/100.0;
+      cx=width*intent.getDoubleExtra("centerX",50)/100.0;cy=height*intent.getDoubleExtra("centerY",28)/100.0;
+      outer=width*intent.getDoubleExtra("outerRadius",29)/100.0;
+      ballBand=intent.getDoubleExtra("ballBand",100)/100.0;wheelBand=intent.getDoubleExtra("wheelBand",83)/100.0;
       reader=ImageReader.newInstance(width,height,android.graphics.PixelFormat.RGBA_8888,3);
       projection=((MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE)).getMediaProjection(result,data);
       projection.registerCallback(new MediaProjection.Callback(){@Override public void onStop(){stopSelf();}},handler);
