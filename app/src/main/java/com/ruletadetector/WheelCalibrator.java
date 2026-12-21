@@ -22,7 +22,9 @@ final class WheelCalibrator {
     return detect(w,h,(x,y)->pixels[y*w+x]);
   }
   private static Geometry detect(int w,int h,Pixels p) {
-    Geometry wide=search(w,h,p,.46,.54,.31,.40,.20,.29,.48,.72,.01,.015,.01,.03);\n    Geometry close=search(w,h,p,.46,.54,.17,.30,.32,.45,.50,.78,.01,.015,.01,.03);\n    Geometry coarse=wide==null?close:(close==null||wide.score>=close.score?wide:close);
+    Geometry wide=search(w,h,p,.46,.54,.31,.40,.20,.29,.48,.72,.01,.015,.01,.03);
+    Geometry close=search(w,h,p,.46,.54,.17,.30,.32,.45,.50,.78,.01,.015,.01,.03);
+    Geometry coarse=wide==null?close:(close==null||wide.score>=close.score?wide:close);
     if(coarse==null||coarse.score<17)return null;
     double cx=coarse.cx/w,cy=coarse.cy/h,rx=coarse.rx/w,vs=coarse.verticalScale;
     Geometry fine=search(w,h,p,Math.max(.28,cx-.045),Math.min(.72,cx+.045),
