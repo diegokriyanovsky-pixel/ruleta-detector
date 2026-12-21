@@ -36,7 +36,7 @@ final class BallTracker {
           motion=Math.abs(bright-(Color.red(old)+Color.green(old)+Color.blue(old))/3);
         }
         lum[a][r]=bright+Math.min(70,motion);
-        hit[a][r]=bright>=150&&sat<=125&&(motion>=12||bright>=220);
+        hit[a][r]=bright>=145&&sat<=125&&motion>=10;
       }
     }
     boolean[][] seen=new boolean[angles][radial];
