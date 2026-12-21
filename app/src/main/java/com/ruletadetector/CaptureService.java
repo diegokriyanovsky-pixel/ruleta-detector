@@ -70,7 +70,18 @@ public class CaptureService extends Service {
       im=reader.acquireLatestImage();
       if(im!=null){
         Image.Plane p=im.getPlanes()[0];ByteBuffer buf=p.getBuffer();int stride=p.getPixelStride(),row=p.getRowStride();
-        Bitmap bm=Bitmap.createBitmap(row/stride,height,Bitmap.Config.ARGB_8888);bm.copyPixelsFromBuffer(buf);
+        // ImageReader rows may contain padding bytes. Keep the padded bitmap only
+        // while copying, then crop to the actual display width so calibrated X
+        // coordinates and polar tracking use the same coordinate system.
+        Bitmap padded=Bitmap.createBitmap(row/stride,height,Bitmap.Config.ARGB_8888);
+        padded.copyPixelsFromBuffer(buf);
+        Bitmap bm;
+        if(padded.getWidth()!=width){
+          bm=Bitmap.createBitmap(padded,0,0,width,height);
+          padded.recycle();
+        }else{
+          bm=padded;
+        }
         int[] signature=signature(bm);
         boolean sceneChanged=previousSignature!=null && signatureDistance(previousSignature,signature)>42;
         previousSignature=signature;
