@@ -102,7 +102,7 @@ public class MainActivity extends Activity {
       if(!finite(wheelRpm))wheelRpm=0;
       if(!finite(ballConfidence))ballConfidence=0;
       trackingValid=serviceTracking&&finite(ballAngle)&&finite(wheelAngle)&&ballConfidence>=0.20;
-      String out=buildReport();if(sceneChanged)out="CAMBIO DE CÁMARA: recalibrando...\\n"+out;metrics.setText(out);latestReport=out;updateHud(out);
+      String out=buildReport();if(sceneChanged)out="CAMBIO DE CÁMARA: recalibrando...\n"+out;metrics.setText(out);latestReport=out;updateHud(out);
     }
   };
   private void registerCaptureReceiver(){
@@ -144,7 +144,7 @@ public class MainActivity extends Activity {
       }
     }
     return String.format(Locale.US,
-      "Fotogramas: %d\\nBola: %s | %.1f RPM · %s\\nDesaceleración bola: %.1f RPM/s\\nCero verde: %s | %.1f RPM · %s\\nDesaceleración rueda: %.1f RPM/s\\nVelocidad angular relativa: %.1f RPM\\nÁngulo relativo a referencia: %s\\nReferencia de bolsillo: %s\\nSeguimiento: %s | confianza visual: %.0f%%\\nEstimación angular al cierre de apuestas: %s\\n\\nCentro: %.0f%%, %.0f%% · Radio: %.0f%%",
+      "Fotogramas: %d\nBola: %s | %.1f RPM · %s\nDesaceleración bola: %.1f RPM/s\nCero verde: %s | %.1f RPM · %s\nDesaceleración rueda: %.1f RPM/s\nVelocidad angular relativa: %.1f RPM\nÁngulo relativo a referencia: %s\nReferencia de bolsillo: %s\nSeguimiento: %s | confianza visual: %.0f%%\nEstimación angular al cierre de apuestas: %s\n\nCentro: %.0f%%, %.0f%% · Radio: %.0f%%",
       frames,angle(ballAngle),ballRpm,direction(ballRpm),ballAccel,angle(wheelAngle),wheelRpm,direction(wheelRpm),wheelAccel,ballRpm-wheelRpm,
       Double.isNaN(rel)?"sin lectura":String.format(Locale.US,"%.1f°",rel),number,
       trackingValid?"objeto luminoso seguido (no confirmado como bola)":"sin seguimiento fiable",
@@ -199,7 +199,7 @@ public class MainActivity extends Activity {
         final double avg=ballHits==0?0:confidenceSum/ballHits,brpm=ballVideoRpm,wrpm=wheelVideoRpm;
         runOnUiThread(()->{
           state.setText("Estado: análisis de video finalizado");
-          String result=String.format(Locale.US,"PRUEBA DE VIDEO (%d s)\\nFotogramas analizados: %d\\nCambios de escena detectados: %d\\nDetecciones candidatas de bola: %d (%.1f%% de frames)\\nConfianza media del candidato: %.0f%%\\nDetecciones verdes en anillo: %d (%.1f%%)\\nRPM estimadas al final: bola %.1f | rueda %.1f\\n\\nIMPORTANTE: son detecciones heurísticas; los porcentajes no certifican que el objeto sea la bola ni que el verde sea el cero. Los cambios de plano invalidan la calibración fija. Revisá centro y radio para el tramo de video que quieras probar.",
+          String result=String.format(Locale.US,"PRUEBA DE VIDEO (%d s)\nFotogramas analizados: %d\nCambios de escena detectados: %d\nDetecciones candidatas de bola: %d (%.1f%% de frames)\nConfianza media del candidato: %.0f%%\nDetecciones verdes en anillo: %d (%.1f%%)\nRPM estimadas al final: bola %.1f | rueda %.1f\n\nIMPORTANTE: son detecciones heurísticas; los porcentajes no certifican que el objeto sea la bola ni que el verde sea el cero. Los cambios de plano invalidan la calibración fija. Revisá centro y radio para el tramo de video que quieras probar.",
             durationSeconds,frames,cuts,bh,frames==0?0:100.0*bh/frames,avg*100,wh,frames==0?0:100.0*wh/frames,brpm,wrpm);
           metrics.setText(result);latestReport=result;updateHud(result);
         });
@@ -308,7 +308,7 @@ public class MainActivity extends Activity {
       laser=new LaserView(this);
       hudLayer.addView(laser,new FrameLayout.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT));
       hud=new TextView(this);hud.setTextColor(Color.WHITE);hud.setTextSize(12);hud.setPadding(14,10,14,10);
-      hud.setBackgroundColor(0xDD101820);hud.setText("RULETA TRACKER · EXPERIMENTAL\\n"+latestReport);
+      hud.setBackgroundColor(0xDD101820);hud.setText("RULETA TRACKER · EXPERIMENTAL\n"+latestReport);
       FrameLayout.LayoutParams panel=new FrameLayout.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,Gravity.TOP|Gravity.END);
       panel.setMargins(8,90,8,8);hudLayer.addView(hud,panel);
       int type=Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE;
