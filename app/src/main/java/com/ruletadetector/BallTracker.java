@@ -15,16 +15,19 @@ final class BallTracker {
   static Result detect(Bitmap current,Bitmap prior,double cx,double cy,double radius,double tolerance,double previous) {
     if(current==null||prior==null||current.getWidth()!=prior.getWidth()||current.getHeight()!=prior.getHeight())return null;
     int w=current.getWidth(),h=current.getHeight();
-    int[] now=new int[w*h],before=new int[w*h];
-    current.getPixels(now,0,w,0,0,w,h);
-    prior.getPixels(before,0,w,0,0,w,h);
-    return detectPixels(now,before,w,h,cx,cy,radius,tolerance,previous);
+    return detectSource((x,y)->current.getPixel(x,y),(x,y)->prior.getPixel(x,y),w,h,cx,cy,radius,tolerance,previous);
   }
+
+  interface PixelSource { int get(int x,int y); }
 
   // Pure-Java entry point: the exact production detector is exercised by unit tests.
   static Result detectPixels(int[] now,int[] before,int width,int height,double cx,double cy,double radius,double tolerance,double previous) {
-    if(now==null||before==null||width<=0||height<=0||now.length!=width*height||before.length!=width*height||
-       radius<=0||tolerance<3||!finite(cx)||!finite(cy)||!finite(radius)||!finite(tolerance))return null;
+    if(now==null||before==null||width<=0||height<=0||now.length!=width*height||before.length!=width*height)return null;
+    return detectSource((x,y)->now[y*width+x],(x,y)->before[y*width+x],width,height,cx,cy,radius,tolerance,previous);
+  }
+
+  private static Result detectSource(PixelSource now,PixelSource before,int width,int height,double cx,double cy,double radius,double tolerance,double previous) {
+    if(width<=0||height<=0||radius<=0||tolerance<3||!finite(cx)||!finite(cy)||!finite(radius)||!finite(tolerance))return null;
     final int angles=360,radial=17;
     boolean[][] hit=new boolean[angles][radial];
     int[][] lum=new int[angles][radial];
@@ -35,12 +38,12 @@ final class BallTracker {
         double rr=radius-tolerance+(2.0*tolerance*r/(radial-1));
         int x=(int)Math.round(cx+co*rr),y=(int)Math.round(cy+si*rr);
         if(x<1||y<1||x>=width-1||y>=height-1)continue;
-        int color=now[y*width+x],red=(color>>>16)&255,green=(color>>>8)&255,blue=color&255;
+        int color=now.get(x,y),red=(color>>>16)&255,green=(color>>>8)&255,blue=color&255;
         int bright=(red+green+blue)/3;
         int sat=Math.max(red,Math.max(green,blue))-Math.min(red,Math.min(green,blue));
         int motion=0;
         for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){
-          int old=before[(y+dy)*width+x+dx];
+          int old=before.get(x+dx,y+dy);
           int oldLum=(((old>>>16)&255)+((old>>>8)&255)+(old&255))/3;
           motion=Math.max(motion,Math.abs(bright-oldLum));
         }
