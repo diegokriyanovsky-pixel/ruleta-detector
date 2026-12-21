@@ -58,8 +58,8 @@ public class MainActivity extends Activity {
   private void ui(){
     ScrollView sc=new ScrollView(this);LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(22,24,22,24);root.setBackgroundColor(Color.rgb(12,18,27));sc.addView(root);
     TextView h=new TextView(this);h.setText("RULETA TRACKER · EXPERIMENTAL");h.setTextSize(23);h.setTextColor(Color.WHITE);h.setGravity(Gravity.CENTER);root.addView(h);
-    TextView desc=new TextView(this);desc.setText("Prototipo experimental para Roulette 3 - Macao de Pragmatic Play. Valores iniciales ajustados a la toma ampliada de la rueda (centro X 50%, Y 28%, radio 29%); si cambia el zoom o la cámara, hay que recalibrar.");desc.setTextColor(Color.LTGRAY);desc.setPadding(0,12,0,14);root.addView(desc);
-    cx=field(root,"Centro X (% ancho)","50");cy=field(root,"Centro Y (% alto)","28");rad=field(root,"Radio exterior (% ancho)","29");
+    TextView desc=new TextView(this);desc.setText("Prototipo experimental para Roulette 3 - Macao de Pragmatic Play. Valores iniciales ajustados a la toma ampliada de la rueda (centro X 50%, Y 36,5%, radio horizontal 24%, elipse vertical 0,68); si cambia el zoom o la cámara, hay que recalibrar.");desc.setTextColor(Color.LTGRAY);desc.setPadding(0,12,0,14);root.addView(desc);
+    cx=field(root,"Centro X (% ancho)","50");cy=field(root,"Centro Y (% alto)","36.5");rad=field(root,"Radio horizontal (% ancho)","24");
     ballBand=field(root,"Anillo de bola (% del radio)","100");wheelBand=field(root,"Anillo de rueda (% del radio)","83");
     zeroAngle=field(root,"Ángulo del bolsillo CERO (grados)","0");
     dropFactor=field(root,"Factor experimental de desaceleración (0,90 a 0,999)","0.985");
@@ -116,8 +116,8 @@ public class MainActivity extends Activity {
     if(c!=RESULT_OK||data==null){state.setText("Permiso cancelado");return;}
     Intent svc=new Intent(this,CaptureService.class);svc.setAction(CaptureService.ACTION_START);
     svc.putExtra("resultCode",c);svc.putExtra("resultData",data);
-    svc.putExtra("centerX",val(cx,50));svc.putExtra("centerY",val(cy,28));
-    svc.putExtra("outerRadius",val(rad,29));svc.putExtra("ballBand",val(ballBand,100));svc.putExtra("wheelBand",val(wheelBand,83));
+    svc.putExtra("centerX",val(cx,50));svc.putExtra("centerY",val(cy,36.5));
+    svc.putExtra("outerRadius",val(rad,24));svc.putExtra("ballBand",val(ballBand,100));svc.putExtra("wheelBand",val(wheelBand,83));
     try{
       if(Build.VERSION.SDK_INT>=26)startForegroundService(svc);else startService(svc);
       running=true;frames=0;trackingValid=false;ballAngle=Double.NaN;wheelAngle=Double.NaN;ballConfidence=0;ballRpm=0;wheelRpm=0;ballAccel=0;wheelAccel=0;lastBall=Double.NaN;lastWheel=Double.NaN;
@@ -182,10 +182,10 @@ public class MainActivity extends Activity {
           if(cut){sceneCuts++;lastBallVideo=Double.NaN;lastWheelVideo=Double.NaN;lastBallUs=0;lastWheelUs=0;ballVideoRpm=0;wheelVideoRpm=0;}
           else{
             double ba=Double.NaN,wa=Double.NaN;
-            BallTracker.Result br=BallTracker.detect(frame,previous,ox,oy,outerRadius*val(ballBand,100)/100.0,Math.max(6,outerRadius*.12),lastBallVideo);
+            BallTracker.Result br=BallTracker.detect(frame,previous,ox,oy,outerRadius*val(ballBand,100)/100.0,Math.max(6,outerRadius*.12),lastBallVideo,0.68);
             if(br!=null){ba=br.angle;ballHits++;confidenceSum+=br.confidence;ballMisses=0;}
             else if(++ballMisses>=3){lastBallVideo=Double.NaN;lastBallUs=0;ballVideoRpm=0;}
-            wa=videoGreenPeak(frame,ox,oy,outerRadius*val(wheelBand,83)/100.0,Math.max(3,outerRadius*.035),lastWheelVideo);
+            wa=videoGreenPeak(frame,ox,oy,outerRadius*val(wheelBand,83)/100.0,Math.max(3,outerRadius*.035),lastWheelVideo,0.68);
             if(!Double.isNaN(wa)){wheelHits++;wheelMisses=0;}
             else if(++wheelMisses>=3){lastWheelVideo=Double.NaN;lastWheelUs=0;wheelVideoRpm=0;}
             if(!Double.isNaN(ba)){if(lastBallUs>0&&!Double.isNaN(lastBallVideo)){double dt=(us-lastBallUs)/1e6;ballVideoRpm=videoRpm(lastBallVideo,ba,dt,ballVideoRpm);}lastBallVideo=ba;lastBallUs=us;}
@@ -215,7 +215,7 @@ public class MainActivity extends Activity {
     }return s;
   }
   private int videoSignatureDistance(int[] a,int[] b){long sum=0;for(int i=0;i<a.length;i++)sum+=Math.abs(a[i]-b[i]);return (int)(sum/a.length);}
-  private double videoGreenPeak(Bitmap b,double ox,double oy,double radius,double tolerance,double previous){
+  private double videoGreenPeak(Bitmap b,double ox,double oy,double radius,double tolerance,double previous,double verticalScale){
     if(radius<=0||tolerance<2)return Double.NaN;
     // Detect a compact green patch rather than averaging the entire ring.
     double[] score=new double[360];int[] hits=new int[360];
@@ -226,7 +226,7 @@ public class MainActivity extends Activity {
       }
       double a=Math.toRadians(deg),co=Math.cos(a),si=Math.sin(a);
       for(double rr=radius-tolerance;rr<=radius+tolerance;rr+=Math.max(1,tolerance/5)){
-        int x=(int)Math.round(ox+co*rr),y=(int)Math.round(oy+si*rr);
+        int x=(int)Math.round(ox+co*rr),y=(int)Math.round(oy+si*rr*verticalScale);
         if(x<2||y<2||x>=b.getWidth()-2||y>=b.getHeight()-2)continue;
         int localBest=0;
         for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){
@@ -327,25 +327,25 @@ public class MainActivity extends Activity {
     void setTracking(double b,double w,boolean v){ball=b;wheel=w;valid=v;invalidate();}
     @Override protected void onDraw(Canvas c){
       super.onDraw(c);
-      double centerX=getWidth()*val(cx,50)/100.0,centerY=getHeight()*val(cy,28)/100.0;
-      double outerRadius=getWidth()*val(rad,29)/100.0;
+      double centerX=getWidth()*val(cx,50)/100.0,centerY=getHeight()*val(cy,36.5)/100.0;
+      double outerRadius=getWidth()*val(rad,24)/100.0;
       double ballRadius=outerRadius*val(ballBand,100)/100.0;
       double wheelRadius=outerRadius*val(wheelBand,83)/100.0;
       p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2f);p.setColor(0x66FFD54F);
-      c.drawCircle((float)centerX,(float)centerY,(float)ballRadius,p);
+      c.drawOval((float)(centerX-ballRadius),(float)(centerY-ballRadius*0.68),(float)(centerX+ballRadius),(float)(centerY+ballRadius*0.68),p);
       p.setColor(0x5580CBC4);p.setStrokeWidth(2f);
-      c.drawCircle((float)centerX,(float)centerY,(float)wheelRadius,p);
+      c.drawOval((float)(centerX-wheelRadius),(float)(centerY-wheelRadius*0.68),(float)(centerX+wheelRadius),(float)(centerY+wheelRadius*0.68),p);
       if(!valid||Double.isNaN(ball))return;
-      double bx=centerX+Math.cos(ball)*ballRadius,by=centerY+Math.sin(ball)*ballRadius;
+      double bx=centerX+Math.cos(ball)*ballRadius,by=centerY+Math.sin(ball)*ballRadius*0.68;
       p.setColor(0xFFFFD54F);p.setStrokeWidth(3.5f);p.setStyle(Paint.Style.STROKE);
       c.drawLine((float)centerX,(float)centerY,(float)bx,(float)by,p);
       p.setColor(0xAAFFD54F);p.setStrokeWidth(5f);
-      c.drawArc((float)(centerX-ballRadius),(float)(centerY-ballRadius),(float)(centerX+ballRadius),(float)(centerY+ballRadius),
+      c.drawArc((float)(centerX-ballRadius),(float)(centerY-ballRadius*0.68),(float)(centerX+ballRadius),(float)(centerY+ballRadius*0.68),
         (float)Math.toDegrees(ball)-12f,24f,false,p);
       p.setStyle(Paint.Style.FILL);p.setColor(0xFFB9F6CA);p.setShadowLayer(18f,0,0,0xFF00E676);
       c.drawCircle((float)bx,(float)by,9f,p);p.clearShadowLayer();
       if(!Double.isNaN(wheel)){
-        double wx=centerX+Math.cos(wheel)*wheelRadius,wy=centerY+Math.sin(wheel)*wheelRadius;
+        double wx=centerX+Math.cos(wheel)*wheelRadius,wy=centerY+Math.sin(wheel)*wheelRadius*0.68;
         p.setColor(0xFF00E676);p.setStyle(Paint.Style.FILL);p.setShadowLayer(14f,0,0,0xFF00E676);
         c.drawCircle((float)wx,(float)wy,7f,p);p.clearShadowLayer();
       }
