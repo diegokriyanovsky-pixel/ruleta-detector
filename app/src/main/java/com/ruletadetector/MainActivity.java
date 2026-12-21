@@ -128,8 +128,8 @@ public class MainActivity extends Activity {
       forecast="CENTRO: "+EUROPEAN[pi]+" | VECINOS: "+EUROPEAN[(pi+36)%37]+", "+EUROPEAN[(pi+35)%37]+" · "+EUROPEAN[(pi+1)%37]+", "+EUROPEAN[(pi+2)%37]+" (estimación experimental)";
     }
     return String.format(Locale.US,
-      "Fotogramas: %d\\nBola: %s | %.1f RPM\\nDesaceleración medida: %.1f RPM/s\\nRueda: %s | %.1f RPM\\nVelocidad angular relativa: %.1f RPM\\nÁngulo relativo a referencia: %s\\nReferencia de bolsillo: %s\\nSeguimiento: %s | confianza visual: %.0f%%\\nPredicción de caída: %s\\n\\nCentro: %.0f%%, %.0f%% · Radio: %.0f%%",
-      frames,angle(ballAngle),ballRpm,ballAccel,angle(wheelAngle),wheelRpm,ballRpm-wheelRpm,
+      "Fotogramas: %d\\nBola: %s | %.1f RPM · %s\\nDesaceleración medida: %.1f RPM/s\\nCero verde: %s | %.1f RPM · %s\\nVelocidad angular relativa: %.1f RPM\\nÁngulo relativo a referencia: %s\\nReferencia de bolsillo: %s\\nSeguimiento: %s | confianza visual: %.0f%%\\nPredicción de caída: %s\\n\\nCentro: %.0f%%, %.0f%% · Radio: %.0f%%",
+      frames,angle(ballAngle),ballRpm,direction(ballRpm),ballAccel,angle(wheelAngle),wheelRpm,direction(wheelRpm),ballRpm-wheelRpm,
       Double.isNaN(rel)?"sin lectura":String.format(Locale.US,"%.1f°",rel),number,
       trackingValid?"objeto luminoso seguido (no confirmado como bola)":"sin seguimiento fiable",
       ballConfidence*100,forecast,val(cx,50),val(cy,50),val(rad,35));
@@ -151,7 +151,7 @@ public class MainActivity extends Activity {
       }
     }.start();
   }
-  private double normalize(double d){d%=360;if(d<0)d+=360;return d;}
+  private String direction(double rpm){if(Double.isNaN(rpm)||Math.abs(rpm)<0.5)return "sin lectura";return rpm>0?"horario":"antihorario";}\n  private double normalize(double d){d%=360;if(d<0)d+=360;return d;}
   private String angle(double a){return Double.isNaN(a)?"sin objetivo estable":String.format(Locale.US,"%.1f°",normalize(Math.toDegrees(a)));}
   private double peak(Bitmap b,double ox,double oy,double radius,double tolerance){
     if(radius<=0||tolerance<=0)return Double.NaN;int best=-1;double bestScore=0;
