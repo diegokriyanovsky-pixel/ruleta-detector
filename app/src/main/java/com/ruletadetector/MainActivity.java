@@ -25,7 +25,8 @@ import java.nio.ByteBuffer;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
-  private static final int REQ=4102;\n  private static final int REQ_VIDEO=4103;
+  private static final int REQ=4102;
+  private static final int REQ_VIDEO=4103;
   // European single-zero wheel order, clockwise as commonly viewed from above.
   private static final int[] EUROPEAN={0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26};
   private MediaProjection projection;
@@ -102,7 +103,8 @@ public class MainActivity extends Activity {
     else registerReceiver(captureReceiver,f);
   }
   @Override protected void onActivityResult(int r,int c,Intent data){
-    super.onActivityResult(r,c,data);if(r==REQ_VIDEO){if(c==RESULT_OK&&data!=null&&data.getData()!=null)analyzeVideo(data.getData());return;}\n    if(r!=REQ)return;
+    super.onActivityResult(r,c,data);if(r==REQ_VIDEO){if(c==RESULT_OK&&data!=null&&data.getData()!=null)analyzeVideo(data.getData());return;}
+    if(r!=REQ)return;
     if(c!=RESULT_OK||data==null){state.setText("Permiso cancelado");return;}
     Intent svc=new Intent(this,CaptureService.class);svc.setAction(CaptureService.ACTION_START);
     svc.putExtra("resultCode",c);svc.putExtra("resultData",data);
@@ -219,7 +221,8 @@ public class MainActivity extends Activity {
     if(dt<=0)return smooth;double d=curr-prev;while(d>Math.PI)d-=2*Math.PI;while(d< -Math.PI)d+=2*Math.PI;
     double rpm=d/(dt/1000.0)*60/(2*Math.PI);if(Math.abs(rpm)>300)return smooth;return smooth==0?rpm:smooth*.65+rpm*.35;
   }
-\n  private void startBetClock(){
+
+  private void startBetClock(){
     if(betTimer!=null)betTimer.cancel();
     betMillisRemaining=10000;
     if(metrics!=null){latestReport=buildReport();metrics.setText(latestReport);updateHud(latestReport);}
