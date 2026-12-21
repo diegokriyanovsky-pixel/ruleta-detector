@@ -24,7 +24,7 @@ final class BallTracker {
       }
       double ar=Math.toRadians(a),co=Math.cos(ar),si=Math.sin(ar);
       for(int r=0;r<radial;r++){
-        double rr=radius-tolerance+2.0*r;
+        double rr=radius-tolerance+(2.0*tolerance*r/(radial-1));
         int x=(int)Math.round(cx+co*rr),y=(int)Math.round(cy+si*rr);
         if(x<0||y<0||x>=b.getWidth()||y>=b.getHeight())continue;
         int color=b.getPixel(x,y),red=Color.red(color),green=Color.green(color),blue=Color.blue(color);
