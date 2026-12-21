@@ -44,7 +44,7 @@ public class MainActivity extends Activity {
   private long lastTime=0;
   private double lastBall=Double.NaN,lastWheel=Double.NaN;
   private double ballRpm=0,wheelRpm=0,ballAngle=Double.NaN,wheelAngle=Double.NaN;
-  private double ballAccel=0,ballConfidence=0;
+  private double ballAccel=0,wheelAccel=0,ballConfidence=0;
   private boolean running=false,overlayVisible=false,trackingValid=false;
   private String latestReport="Esperando captura";
 
@@ -88,6 +88,7 @@ public class MainActivity extends Activity {
       wheelAngle=Math.toRadians(intent.getDoubleExtra("wheelAngle",Double.NaN));
       ballConfidence=intent.getDoubleExtra("ballConfidence",0);
       ballAccel=intent.getDoubleExtra("ballAccel",0);
+      wheelAccel=intent.getDoubleExtra("wheelAccel",0);
       ballRpm=intent.getDoubleExtra("ballRpm",0);
       wheelRpm=intent.getDoubleExtra("wheelRpm",0);
       String out=buildReport();if(sceneChanged)out="CAMBIO DE CÁMARA: recalibrando...\\n"+out;metrics.setText(out);latestReport=out;updateHud(out);
@@ -123,13 +124,14 @@ public class MainActivity extends Activity {
     String forecast="Sin datos suficientes";
     if(trackingValid&&!Double.isNaN(rel)&&betMillisRemaining>0){
       double t=betMillisRemaining/1000.0;
-      double projected=normalize(rel+(ballRpm-wheelRpm)*6.0*t+0.5*ballAccel*6.0*t*t);
+      double relativeAccel=ballAccel-wheelAccel;
+      double projected=normalize(rel+(ballRpm-wheelRpm)*6.0*t+0.5*relativeAccel*6.0*t*t);
       int pi=((int)Math.round(projected/360.0*37))%37;
       forecast="CENTRO: "+EUROPEAN[pi]+" | VECINOS: "+EUROPEAN[(pi+36)%37]+", "+EUROPEAN[(pi+35)%37]+" · "+EUROPEAN[(pi+1)%37]+", "+EUROPEAN[(pi+2)%37]+" (estimación experimental)";
     }
     return String.format(Locale.US,
-      "Fotogramas: %d\\nBola: %s | %.1f RPM · %s\\nDesaceleración medida: %.1f RPM/s\\nCero verde: %s | %.1f RPM · %s\\nVelocidad angular relativa: %.1f RPM\\nÁngulo relativo a referencia: %s\\nReferencia de bolsillo: %s\\nSeguimiento: %s | confianza visual: %.0f%%\\nPredicción de caída: %s\\n\\nCentro: %.0f%%, %.0f%% · Radio: %.0f%%",
-      frames,angle(ballAngle),ballRpm,direction(ballRpm),ballAccel,angle(wheelAngle),wheelRpm,direction(wheelRpm),ballRpm-wheelRpm,
+      "Fotogramas: %d\\nBola: %s | %.1f RPM · %s\\nDesaceleración bola: %.1f RPM/s\\nCero verde: %s | %.1f RPM · %s\\nDesaceleración rueda: %.1f RPM/s\\nVelocidad angular relativa: %.1f RPM\\nÁngulo relativo a referencia: %s\\nReferencia de bolsillo: %s\\nSeguimiento: %s | confianza visual: %.0f%%\\nPredicción de caída: %s\\n\\nCentro: %.0f%%, %.0f%% · Radio: %.0f%%",
+      frames,angle(ballAngle),ballRpm,direction(ballRpm),ballAccel,angle(wheelAngle),wheelRpm,direction(wheelRpm),wheelAccel,ballRpm-wheelRpm,
       Double.isNaN(rel)?"sin lectura":String.format(Locale.US,"%.1f°",rel),number,
       trackingValid?"objeto luminoso seguido (no confirmado como bola)":"sin seguimiento fiable",
       ballConfidence*100,forecast,val(cx,50),val(cy,50),val(rad,35));
