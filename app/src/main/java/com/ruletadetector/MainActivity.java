@@ -141,8 +141,11 @@ public class MainActivity extends Activity {
     String forecast="Sin datos suficientes";
     if(trackingValid&&betClockRunning&&finite(rel)&&finite(ballRpm)&&finite(wheelRpm)&&finite(ballAccel)&&finite(wheelAccel)&&betMillisRemaining>0){
       double t=betMillisRemaining/1000.0;
-      double relativeAccel=Math.max(-40,Math.min(40,ballAccel-wheelAccel));
-      double projected=normalize(rel+(ballRpm-wheelRpm)*6.0*t+0.5*relativeAccel*6.0*t*t);
+      // Project ball and rotor independently with an exponential-friction model.
+      // This avoids the unphysical constant-acceleration extrapolation used before.
+      double projected=normalize(rel
+        +MotionForecast.advanceDegrees(ballRpm,ballAccel,t)
+        -MotionForecast.advanceDegrees(wheelRpm,wheelAccel,t));
       if(finite(projected)){
         int pi=((int)Math.round(projected/360.0*37))%37;
         forecast="CENTRO: "+EUROPEAN[pi]+" | VECINOS: "+EUROPEAN[(pi+36)%37]+", "+EUROPEAN[(pi+35)%37]+" · "+EUROPEAN[(pi+1)%37]+", "+EUROPEAN[(pi+2)%37]+" (estimación angular experimental; no confirma el bolsillo de caída)";
