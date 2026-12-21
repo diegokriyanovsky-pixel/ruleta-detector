@@ -232,7 +232,7 @@ public class MainActivity extends Activity {
       int color=b.getPixel(x,y);s[k++]=(Color.red(color)*3+Color.green(color)*6+Color.blue(color))/10;
     }return s;
   }
-  private int videoSignatureDistance(int[] a,int[] b){long sum=0;for(int i=0;i<a.length;i++)sum+=Math.abs(a[i]-b[i]);return (int)(sum/a.length);}
+  private int videoSignatureDistance(int[] a,int[] b){return SceneSignature.distance(a,b);}
   private double videoGreenPeak(Bitmap b,double ox,double oy,double radius,double tolerance,double previous,double verticalScale){
     if(radius<=0||tolerance<2)return Double.NaN;
     // Detect a compact green patch rather than averaging the entire ring.
