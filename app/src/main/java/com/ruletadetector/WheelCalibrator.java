@@ -1,0 +1,69 @@
+package com.ruletadetector;
+
+import android.graphics.Bitmap;
+import java.util.Arrays;
+
+/** Estimates roulette center, horizontal radius and vertical compression from repeated rim edges. */
+final class WheelCalibrator {
+  static final class Geometry {
+    final double cx,cy,rx,verticalScale,score;
+    Geometry(double x,double y,double r,double v,double s){cx=x;cy=y;rx=r;verticalScale=v;score=s;}
+  }
+  private interface Pixels { int get(int x,int y); }
+
+  static Geometry detect(Bitmap bitmap) {
+    if(bitmap==null||bitmap.isRecycled())return null;
+    int w=bitmap.getWidth(),h=bitmap.getHeight();
+    int[] px=new int[w*h];bitmap.getPixels(px,0,w,0,0,w,h);
+    return detect(w,h,px);
+  }
+  static Geometry detect(int w,int h,int[] pixels) {
+    if(w<80||h<80||pixels==null||pixels.length!=w*h)return null;
+    return detect(w,h,(x,y)->pixels[y*w+x]);
+  }
+  private static Geometry detect(int w,int h,Pixels p) {
+    Geometry coarse=search(w,h,p,.34,.66,.15,.56,.16,.49,.45,.86,.03,.03,.025,.05);
+    if(coarse==null||coarse.score<17)return null;
+    double cx=coarse.cx/w,cy=coarse.cy/h,rx=coarse.rx/w,vs=coarse.verticalScale;
+    Geometry fine=search(w,h,p,Math.max(.28,cx-.045),Math.min(.72,cx+.045),
+      Math.max(.10,cy-.055),Math.min(.65,cy+.055),Math.max(.12,rx-.055),
+      Math.min(.54,rx+.055),Math.max(.40,vs-.10),Math.min(.92,vs+.10),
+      .009,.012,.008,.025);
+    Geometry g=fine!=null&&fine.score>coarse.score?fine:coarse;
+    if(g.score<17||g.cx-g.rx<0||g.cx+g.rx>=w||
+       g.cy-g.rx*g.verticalScale<0||g.cy+g.rx*g.verticalScale>=h)return null;
+    return g;
+  }
+  private static Geometry search(int w,int h,Pixels p,double cxs,double cxe,double cys,double cye,
+      double rxs,double rxe,double vss,double vse,double cstep,double ystep,double rstep,double vstep) {
+    Geometry best=null;final int angles=64;double[] edge=new double[angles];
+    double[] scales={.94,.97,1.0,1.03,1.06};
+    for(double cy=cys;cy<=cye+1e-8;cy+=ystep)
+      for(double cx=cxs;cx<=cxe+1e-8;cx+=cstep)
+        for(double rx=rxs;rx<=rxe+1e-8;rx+=rstep)
+          for(double vs=vss;vs<=vse+1e-8;vs+=vstep) {
+            double x0=cx*w,y0=cy*h,rad=rx*w,ry=rad*vs;
+            if(x0-rad<0||x0+rad>=w||y0-ry<0||y0+ry>=h)continue;
+            int n=0;double sum=0;
+            for(int a=0;a<angles;a++) {
+              double t=2*Math.PI*a/angles,co=Math.cos(t),si=Math.sin(t);
+              int[] lum=new int[5];boolean valid=true;
+              for(int k=0;k<5;k++){
+                int x=(int)Math.round(x0+co*rad*scales[k]);
+                int y=(int)Math.round(y0+si*ry*scales[k]);
+                if(x<1||y<1||x>=w-1||y>=h-1){valid=false;break;}
+                int c=p.get(x,y);lum[k]=(((c>>>16)&255)+((c>>>8)&255)+(c&255))/3;
+              }
+              if(!valid)continue;
+              int e=0;for(int k=0;k<4;k++)e=Math.max(e,Math.abs(lum[k+1]-lum[k]));
+              edge[n++]=e;sum+=e;
+            }
+            if(n<angles*.72)continue;
+            Arrays.sort(edge,0,n);
+            double score=edge[(int)(n*.72)]*.72+(sum/n)*.28;
+            if(best==null||score>best.score)best=new Geometry(x0,y0,rad,vs,score);
+          }
+    return best;
+  }
+  private WheelCalibrator(){}
+}
