@@ -116,8 +116,8 @@ public class MainActivity extends Activity {
     if(c!=RESULT_OK||data==null){state.setText("Permiso cancelado");return;}
     Intent svc=new Intent(this,CaptureService.class);svc.setAction(CaptureService.ACTION_START);
     svc.putExtra("resultCode",c);svc.putExtra("resultData",data);
-    svc.putExtra("centerX",val(cx,50));svc.putExtra("centerY",val(cy,50));
-    svc.putExtra("outerRadius",val(rad,38));svc.putExtra("ballBand",val(ballBand,76));svc.putExtra("wheelBand",val(wheelBand,94));
+    svc.putExtra("centerX",val(cx,50));svc.putExtra("centerY",val(cy,28));
+    svc.putExtra("outerRadius",val(rad,29));svc.putExtra("ballBand",val(ballBand,100));svc.putExtra("wheelBand",val(wheelBand,83));
     try{
       if(Build.VERSION.SDK_INT>=26)startForegroundService(svc);else startService(svc);
       running=true;frames=0;trackingValid=false;ballAngle=Double.NaN;wheelAngle=Double.NaN;ballConfidence=0;ballRpm=0;wheelRpm=0;ballAccel=0;wheelAccel=0;lastBall=Double.NaN;lastWheel=Double.NaN;
@@ -327,8 +327,8 @@ public class MainActivity extends Activity {
     void setTracking(double b,double w,boolean v){ball=b;wheel=w;valid=v;invalidate();}
     @Override protected void onDraw(Canvas c){
       super.onDraw(c);
-      double centerX=getWidth()*val(cx,50)/100.0,centerY=getHeight()*val(cy,50)/100.0;
-      double outerRadius=getWidth()*val(rad,38)/100.0;
+      double centerX=getWidth()*val(cx,50)/100.0,centerY=getHeight()*val(cy,28)/100.0;
+      double outerRadius=getWidth()*val(rad,29)/100.0;
       double ballRadius=outerRadius*val(ballBand,100)/100.0;
       double wheelRadius=outerRadius*val(wheelBand,83)/100.0;
       p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2f);p.setColor(0x66FFD54F);
