@@ -98,7 +98,7 @@ public class CaptureService extends Service {
             if(lastBallNs>0&&!Double.isNaN(lastBall)){
               double dt=(now-lastBallNs)/1e9;previousBallRpm=ballRpm;
               ballRpm=update(lastBall,ba,dt,ballRpm);ballSamples++;
-              if(dt>0&&dt<1.5)ballAccel=(ballRpm-previousBallRpm)/dt;
+              if(dt>0&&dt<1.5){double instant=(ballRpm-previousBallRpm)/dt;ballAccel=clamp(ballAccel*0.75+instant*0.25,-20,20);}
             }
             lastBall=ba;lastBallNs=now;
           }else if(++ballMisses>=3){lastBall=Double.NaN;lastBallNs=0;ballSamples=0;ballRpm=0;ballAccel=0;previousBallRpm=0;}
@@ -107,7 +107,7 @@ public class CaptureService extends Service {
             if(lastWheelNs>0&&!Double.isNaN(lastWheel)){
               double dt=(now-lastWheelNs)/1e9;previousWheelRpm=wheelRpm;
               wheelRpm=update(lastWheel,wa,dt,wheelRpm);wheelSamples++;
-              if(dt>0&&dt<1.5)wheelAccel=(wheelRpm-previousWheelRpm)/dt;
+              if(dt>0&&dt<1.5){double instant=(wheelRpm-previousWheelRpm)/dt;wheelAccel=clamp(wheelAccel*0.75+instant*0.25,-20,20);}
             }
             lastWheel=wa;lastWheelNs=now;
           }else if(++wheelMisses>=3){lastWheel=Double.NaN;lastWheelNs=0;wheelSamples=0;wheelRpm=0;wheelAccel=0;previousWheelRpm=0;}
@@ -190,6 +190,7 @@ public class CaptureService extends Service {
     }
     return best<0||bestScore<12?Double.NaN:Math.toRadians(best);
   }
+  private double clamp(double value,double min,double max){return Math.max(min,Math.min(max,value));}
   private double update(double prev,double curr,double dt,double smooth){
     if(Double.isNaN(prev)||Double.isNaN(curr)||dt<=0)return smooth;
     double d=curr-prev;while(d>Math.PI)d-=2*Math.PI;while(d< -Math.PI)d+=2*Math.PI;
