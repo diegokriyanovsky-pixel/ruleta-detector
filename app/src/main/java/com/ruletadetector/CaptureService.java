@@ -17,7 +17,7 @@ import android.media.projection.MediaProjectionManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
-import android.os.Looper;
+import android.os.HandlerThread;
 import android.util.DisplayMetrics;
 import android.view.WindowManager;
 import java.nio.ByteBuffer;
@@ -31,13 +31,14 @@ public class CaptureService extends Service {
   private VirtualDisplay display;
   private ImageReader reader;
   private Handler handler;
+  private HandlerThread captureThread;
   private int width,height,dpi,frames,ballSamples=0,wheelSamples=0,ballMisses=0,wheelMisses=0;
   private double cx,cy,outer,ballBand,wheelBand,verticalScale=0.68,lastBall=Double.NaN,lastWheel=Double.NaN,ballRpm=0,wheelRpm=0,ballAccel=0,wheelAccel=0,previousBallRpm=0,previousWheelRpm=0;
   private long lastBallNs=0,lastWheelNs=0;
   private int[] previousSignature=null;
   private Bitmap previousFrame=null;
   private boolean active=false,calibrationValid=false;
-  @Override public void onCreate(){super.onCreate();handler=new Handler(Looper.getMainLooper());}
+  @Override public void onCreate(){super.onCreate();captureThread=new HandlerThread("RuletaCaptureWorker");captureThread.start();handler=new Handler(captureThread.getLooper());}
   @Override public int onStartCommand(Intent intent,int flags,int startId){
     if(intent==null)return START_NOT_STICKY;
     if(ACTION_STOP.equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
@@ -210,6 +211,6 @@ public class CaptureService extends Service {
     if(display!=null){display.release();display=null;}if(reader!=null){reader.close();reader=null;}
     if(projection!=null){MediaProjection old=projection;projection=null;try{old.stop();}catch(Exception ignored){}}
   }
-  @Override public void onDestroy(){releaseCapture();stopForeground(true);super.onDestroy();}
+  @Override public void onDestroy(){releaseCapture();if(captureThread!=null){captureThread.quitSafely();captureThread=null;}stopForeground(true);super.onDestroy();}
   @Override public IBinder onBind(Intent intent){return null;}
 }
