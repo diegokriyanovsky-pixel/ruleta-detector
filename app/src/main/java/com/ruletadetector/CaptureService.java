@@ -85,7 +85,7 @@ public class CaptureService extends Service {
         int[] signature=signature(bm);
         boolean sceneChanged=previousSignature!=null && signatureDistance(previousSignature,signature)>42;
         previousSignature=signature;
-        if(previousFrame==null||sceneChanged){
+        if(previousFrame==null||sceneChanged||(!calibrationValid&&frames%15==0)){
           WheelCalibrator.Geometry g=WheelCalibrator.detect(bm);
           calibrationValid=g!=null;
           if(g!=null){cx=g.cx;cy=g.cy;outer=g.rx;verticalScale=g.verticalScale;}
