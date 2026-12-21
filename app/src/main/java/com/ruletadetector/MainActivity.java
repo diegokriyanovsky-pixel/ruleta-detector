@@ -191,7 +191,13 @@ public class MainActivity extends Activity {
           }
           if(!cut&&geometryValid){
             double ba=Double.NaN,wa=Double.NaN;
-            BallTracker.Result br=BallTracker.detect(frame,previous,ox,oy,outerRadius*val(ballBand,100)/100.0,Math.max(6,outerRadius*.12),lastBallVideo,ellipseScale);
+            double expectedBall=Double.NaN;
+            if(lastBallUs>0&&!Double.isNaN(lastBallVideo)){
+              double dt=(us-lastBallUs)/1e6;
+              double projected=lastBallVideo+ballVideoRpm*6.0*Math.max(0,Math.min(0.25,dt))*Math.PI/180.0;
+              expectedBall=Math.atan2(Math.sin(projected),Math.cos(projected));
+            }
+            BallTracker.Result br=BallTracker.detect(frame,previous,ox,oy,outerRadius*val(ballBand,100)/100.0,Math.max(6,outerRadius*.12),lastBallVideo,ellipseScale,expectedBall);
             if(br!=null){ba=br.angle;ballHits++;confidenceSum+=br.confidence;ballMisses=0;}
             else if(++ballMisses>=3){lastBallVideo=Double.NaN;lastBallUs=0;ballVideoRpm=0;}
             wa=videoGreenPeak(frame,ox,oy,outerRadius*val(wheelBand,83)/100.0,Math.max(3,outerRadius*.035),lastWheelVideo,ellipseScale);
