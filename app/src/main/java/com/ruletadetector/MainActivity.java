@@ -87,6 +87,7 @@ public class MainActivity extends Activity {
       frames=intent.getIntExtra("frames",frames);
       boolean serviceTracking=intent.getBooleanExtra("trackingValid",false);
       boolean sceneChanged=intent.getBooleanExtra("sceneChanged",false);
+      boolean calibrationValid=intent.getBooleanExtra("calibrationValid",false);
       double ba=intent.getDoubleExtra("ballAngle",Double.NaN);
       double wa=intent.getDoubleExtra("wheelAngle",Double.NaN);
       ballAngle=finite(ba)?Math.toRadians(ba):Double.NaN;
@@ -101,7 +102,7 @@ public class MainActivity extends Activity {
       if(!finite(ballRpm))ballRpm=0;
       if(!finite(wheelRpm))wheelRpm=0;
       if(!finite(ballConfidence))ballConfidence=0;
-      trackingValid=serviceTracking&&finite(ballAngle)&&finite(wheelAngle)&&ballConfidence>=0.20;
+      trackingValid=calibrationValid&&serviceTracking&&finite(ballAngle)&&finite(wheelAngle)&&ballConfidence>=0.20;
       String out=buildReport();if(sceneChanged)out="CAMBIO DE CÁMARA: recalibrando...\n"+out;metrics.setText(out);latestReport=out;updateHud(out);
     }
   };
@@ -182,10 +183,10 @@ public class MainActivity extends Activity {
           if(cut){sceneCuts++;lastBallVideo=Double.NaN;lastWheelVideo=Double.NaN;lastBallUs=0;lastWheelUs=0;ballVideoRpm=0;wheelVideoRpm=0;}
           else{
             double ba=Double.NaN,wa=Double.NaN;
-            BallTracker.Result br=BallTracker.detect(frame,previous,ox,oy,outerRadius*val(ballBand,100)/100.0,Math.max(6,outerRadius*.12),lastBallVideo,0.68);
+            BallTracker.Result br=BallTracker.detect(frame,previous,ox,oy,outerRadius*val(ballBand,100)/100.0,Math.max(6,outerRadius*.12),lastBallVideo,ellipseScale);
             if(br!=null){ba=br.angle;ballHits++;confidenceSum+=br.confidence;ballMisses=0;}
             else if(++ballMisses>=3){lastBallVideo=Double.NaN;lastBallUs=0;ballVideoRpm=0;}
-            wa=videoGreenPeak(frame,ox,oy,outerRadius*val(wheelBand,83)/100.0,Math.max(3,outerRadius*.035),lastWheelVideo,0.68);
+            wa=videoGreenPeak(frame,ox,oy,outerRadius*val(wheelBand,83)/100.0,Math.max(3,outerRadius*.035),lastWheelVideo,ellipseScale);
             if(!Double.isNaN(wa)){wheelHits++;wheelMisses=0;}
             else if(++wheelMisses>=3){lastWheelVideo=Double.NaN;lastWheelUs=0;wheelVideoRpm=0;}
             if(!Double.isNaN(ba)){if(lastBallUs>0&&!Double.isNaN(lastBallVideo)){double dt=(us-lastBallUs)/1e6;ballVideoRpm=videoRpm(lastBallVideo,ba,dt,ballVideoRpm);}lastBallVideo=ba;lastBallUs=us;}
