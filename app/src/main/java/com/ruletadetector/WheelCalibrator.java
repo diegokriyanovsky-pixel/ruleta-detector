@@ -22,22 +22,31 @@ final class WheelCalibrator {
     return detect(w,h,(x,y)->pixels[y*w+x]);
   }
   private static Geometry detect(int w,int h,Pixels p) {
-    Geometry wide=search(w,h,p,.46,.54,.31,.40,.20,.29,.48,.72,.01,.015,.01,.03);
-    Geometry close=search(w,h,p,.46,.54,.17,.30,.32,.45,.50,.78,.01,.015,.01,.03);
+    Geometry wide=search(w,h,p,.46,.54,.31,.40,.20,.29,.48,.72,.01,.015,.01,.03,false);
+    Geometry close=search(w,h,p,.46,.54,.17,.30,.32,.45,.50,.78,.01,.015,.01,.03,false);
     Geometry coarse=wide==null?close:(close==null||wide.score>=close.score?wide:close);
+    boolean cropped=false;
+    // Some live providers cut to an extreme wheel close-up: the hub and only an arc
+    // of the rim remain visible. Search a deliberately separate off-screen-center
+    // geometry instead of discarding the whole round after the camera cut.
+    if(coarse==null||coarse.score<17){
+      Geometry zoom=search(w,h,p,.82,1.20,.18,.40,.55,.95,.45,.85,.03,.03,.03,.05,true);
+      if(zoom!=null&&zoom.score>=17){coarse=zoom;cropped=true;}
+    }
     if(coarse==null||coarse.score<17)return null;
     double cx=coarse.cx/w,cy=coarse.cy/h,rx=coarse.rx/w,vs=coarse.verticalScale;
-    Geometry fine=search(w,h,p,Math.max(.28,cx-.045),Math.min(.72,cx+.045),
-      Math.max(.10,cy-.055),Math.min(.65,cy+.055),Math.max(.12,rx-.055),
-      Math.min(.54,rx+.055),Math.max(.40,vs-.10),Math.min(.92,vs+.10),
-      .009,.012,.008,.025);
+    Geometry fine=search(w,h,p,Math.max(cropped?.72:.28,cx-.045),Math.min(cropped?1.30:.72,cx+.045),
+      Math.max(.10,cy-.055),Math.min(.65,cy+.055),Math.max(cropped?.48:.12,rx-.055),
+      Math.min(cropped?1.05:.54,rx+.055),Math.max(.40,vs-.10),Math.min(.92,vs+.10),
+      .009,.012,.008,.025,cropped);
     Geometry g=fine!=null&&fine.score>coarse.score?fine:coarse;
-    if(g.score<17||g.cx-g.rx<0||g.cx+g.rx>=w||
-       g.cy-g.rx*g.verticalScale<0||g.cy+g.rx*g.verticalScale>=h)return null;
+    if(g.score<17)return null;
+    if(!cropped&&(g.cx-g.rx<0||g.cx+g.rx>=w||
+       g.cy-g.rx*g.verticalScale<0||g.cy+g.rx*g.verticalScale>=h))return null;
     return g;
   }
   private static Geometry search(int w,int h,Pixels p,double cxs,double cxe,double cys,double cye,
-      double rxs,double rxe,double vss,double vse,double cstep,double ystep,double rstep,double vstep) {
+      double rxs,double rxe,double vss,double vse,double cstep,double ystep,double rstep,double vstep,boolean allowCrop) {
     Geometry best=null;final int angles=64;double[] edge=new double[angles];
     double[] scales={.94,.97,1.0,1.03,1.06};
     for(double cy=cys;cy<=cye+1e-8;cy+=ystep)
@@ -45,7 +54,7 @@ final class WheelCalibrator {
         for(double rx=rxs;rx<=rxe+1e-8;rx+=rstep)
           for(double vs=vss;vs<=vse+1e-8;vs+=vstep) {
             double x0=cx*w,y0=cy*h,rad=rx*w,ry=rad*vs;
-            if(x0-rad<0||x0+rad>=w||y0-ry<0||y0+ry>=h)continue;
+            if(!allowCrop&&(x0-rad<0||x0+rad>=w||y0-ry<0||y0+ry>=h))continue;
             int n=0,gold=0;double sum=0;
             for(int a=0;a<angles;a++) {
               double t=2*Math.PI*a/angles,co=Math.cos(t),si=Math.sin(t);
@@ -66,7 +75,7 @@ final class WheelCalibrator {
               if(!valid)continue;
               edge[n++]=maxEdge;sum+=maxEdge;
             }
-            if(n<angles*.72)continue;
+            if(n<angles*(allowCrop?.30:.72))continue;
             Arrays.sort(edge,0,n);
             double goldFraction=(double)gold/n;
             double score=edge[(int)(n*.72)]*.55+(sum/n)*.20+goldFraction*120.0+rx*8.0;
