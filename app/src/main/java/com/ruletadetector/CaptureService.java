@@ -90,7 +90,7 @@ public class CaptureService extends Service {
         if(sceneChanged){
           lastBall=Double.NaN;lastWheel=Double.NaN;lastBallNs=0;lastWheelNs=0;ballSamples=0;wheelSamples=0;ballRpm=0;wheelRpm=0;ballAccel=0;wheelAccel=0;previousBallRpm=0;previousWheelRpm=0;
         }else{
-          BallTracker.Result ball=BallTracker.detect(bm,previousFrame,cx,cy,outer*ballBand,Math.max(6,outer*.12),lastBall);
+          BallTracker.Result ball=BallTracker.detect(bm,previousFrame,cx,cy,outer*ballBand,Math.max(8,outer*.30),lastBall);
           if(ball!=null){ba=ball.angle;ballConfidence=ball.confidence;}
           wa=greenPeak(bm,cx,cy,outer*wheelBand,Math.max(3,outer*.035),lastWheel);
           if(!Double.isNaN(ba)){
