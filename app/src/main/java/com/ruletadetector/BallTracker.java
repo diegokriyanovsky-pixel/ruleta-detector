@@ -28,12 +28,12 @@ final class BallTracker {
 
   private static Result detectSource(PixelSource now,PixelSource before,int width,int height,double cx,double cy,double radius,double tolerance,double previous) {
     if(width<=0||height<=0||radius<=0||tolerance<3||!finite(cx)||!finite(cy)||!finite(radius)||!finite(tolerance))return null;
-    final int angles=360,radial=17;
+    final int angles=720,radial=17;
     boolean[][] hit=new boolean[angles][radial];
     int[][] lum=new int[angles][radial];
     for(int a=0;a<angles;a++){
-      if(finite(previous)&&angularDistance(Math.toRadians(a),previous)>Math.toRadians(95))continue;
-      double ar=Math.toRadians(a),co=Math.cos(ar),si=Math.sin(ar);
+      if(finite(previous)&&angularDistance(Math.toRadians(a*0.5),previous)>Math.toRadians(95))continue;
+      double ar=Math.toRadians(a*0.5),co=Math.cos(ar),si=Math.sin(ar);
       for(int r=0;r<radial;r++){
         double rr=radius-tolerance+(2.0*tolerance*r/(radial-1));
         int x=(int)Math.round(cx+co*rr),y=(int)Math.round(cy+si*rr);
@@ -58,11 +58,11 @@ final class BallTracker {
       qa[tail]=a0;qr[tail++]=r0;seen[a0][r0]=true;
       while(head<tail){
         int a=qa[head],rr=qr[head++];count++;
-        int offset=a-a0;if(offset>180)offset-=360;if(offset< -180)offset+=360;
+        int offset=a-a0;if(offset>360)offset-=720;if(offset< -360)offset+=720;
         minOffset=Math.min(minOffset,offset);maxOffset=Math.max(maxOffset,offset);
         minR=Math.min(minR,rr);maxR=Math.max(maxR,rr);
         double weight=Math.max(1,lum[a][rr]-130);
-        sx+=Math.cos(Math.toRadians(a))*weight;sy+=Math.sin(Math.toRadians(a))*weight;
+        sx+=Math.cos(Math.toRadians(a*0.5))*weight;sy+=Math.sin(Math.toRadians(a*0.5))*weight;
         brightness+=lum[a][rr];
         for(int da=-1;da<=1;da++)for(int dr=-1;dr<=1;dr++){
           if(da==0&&dr==0)continue;
@@ -72,7 +72,7 @@ final class BallTracker {
         }
       }
       int angularWidth=maxOffset-minOffset+1,radialWidth=maxR-minR+1;
-      if(count<3||count>80||angularWidth>12||radialWidth>10||!compactShape(angularWidth,radialWidth))continue;
+      if(count<3||count>100||angularWidth>24||radialWidth>10||!compactShape((angularWidth+1)/2,radialWidth))continue;
       double angle=Math.atan2(sy,sx);if(angle<0)angle+=2*Math.PI;
       if(finite(previous)&&angularDistance(angle,previous)>Math.toRadians(95))continue;
       double mean=brightness/count;
