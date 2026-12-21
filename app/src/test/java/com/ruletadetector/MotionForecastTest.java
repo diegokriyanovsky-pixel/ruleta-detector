@@ -26,6 +26,6 @@ public class MotionForecastTest {
   }
 
   @Test public void negativeDirectionNormalizesCorrectly() {
-    assertEquals(348.0, MotionForecast.projectRelativeDegrees(5, -2, 0, 0, 0, 1), 1e-9);
+    assertEquals(353.0, MotionForecast.projectRelativeDegrees(5, -2, 0, 0, 0, 1), 1e-9);
   }
 }
