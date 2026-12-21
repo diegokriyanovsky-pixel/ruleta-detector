@@ -21,6 +21,7 @@ import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.view.WindowManager;
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 
 public class CaptureService extends Service {
   public static final String ACTION_START="com.ruletadetector.START_CAPTURE";
@@ -143,8 +144,13 @@ public class CaptureService extends Service {
     return s;
   }
   private int signatureDistance(int[] a,int[] b){
-    long sum=0;for(int i=0;i<a.length;i++)sum+=Math.abs(a[i]-b[i]);
-    return (int)(sum/a.length);
+    // Use a high percentile rather than the mean: the rotating wheel and ball
+    // can change many pixels between frames without the camera changing scenes.
+    // A real camera cut/zoom changes most of the sampled static and moving areas.
+    int[] differences=new int[a.length];
+    for(int i=0;i<a.length;i++)differences[i]=Math.abs(a[i]-b[i]);
+    Arrays.sort(differences);
+    return differences[Math.min(differences.length-1,(int)(differences.length*0.80))];
   }
   // Locate the green zero marker using color contrast rather than generic brightness.
   private double greenPeak(Bitmap b,double ox,double oy,double radius,double tolerance,double previous,double verticalScale){
