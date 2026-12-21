@@ -180,7 +180,7 @@ public class MainActivity extends Activity {
           boolean cut=prevSig!=null&&videoSignatureDistance(prevSig,sig)>42;
           prevSig=sig;
           if(cut){sceneCuts++;lastBallVideo=Double.NaN;lastWheelVideo=Double.NaN;lastBallUs=0;lastWheelUs=0;ballVideoRpm=0;wheelVideoRpm=0;}
-          if(total==1||cut){
+          if(total==1||cut||(!geometryValid&&total%10==0)){
             WheelCalibrator.Geometry g=WheelCalibrator.detect(frame);
             geometryValid=g!=null;
             if(g!=null){ox=g.cx;oy=g.cy;outerRadius=g.rx;ellipseScale=g.verticalScale;}
