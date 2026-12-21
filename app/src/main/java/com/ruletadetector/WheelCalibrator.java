@@ -22,7 +22,7 @@ final class WheelCalibrator {
     return detect(w,h,(x,y)->pixels[y*w+x]);
   }
   private static Geometry detect(int w,int h,Pixels p) {
-    Geometry coarse=search(w,h,p,.34,.66,.15,.56,.16,.49,.45,.86,.03,.03,.025,.05);
+    Geometry coarse=search(w,h,p,.40,.60,.18,.52,.20,.49,.45,.86,.025,.03,.025,.05);
     if(coarse==null||coarse.score<17)return null;
     double cx=coarse.cx/w,cy=coarse.cy/h,rx=coarse.rx/w,vs=coarse.verticalScale;
     Geometry fine=search(w,h,p,Math.max(.28,cx-.045),Math.min(.72,cx+.045),
@@ -44,7 +44,7 @@ final class WheelCalibrator {
           for(double vs=vss;vs<=vse+1e-8;vs+=vstep) {
             double x0=cx*w,y0=cy*h,rad=rx*w,ry=rad*vs;
             if(x0-rad<0||x0+rad>=w||y0-ry<0||y0+ry>=h)continue;
-            int n=0;double sum=0;
+            int n=0,gold=0;double sum=0;
             for(int a=0;a<angles;a++) {
               double t=2*Math.PI*a/angles,co=Math.cos(t),si=Math.sin(t);
               int[] lum=new int[5];boolean valid=true;
@@ -52,7 +52,7 @@ final class WheelCalibrator {
                 int x=(int)Math.round(x0+co*rad*scales[k]);
                 int y=(int)Math.round(y0+si*ry*scales[k]);
                 if(x<1||y<1||x>=w-1||y>=h-1){valid=false;break;}
-                int c=p.get(x,y);lum[k]=(((c>>>16)&255)+((c>>>8)&255)+(c&255))/3;
+                int c=p.get(x,y),red=(c>>>16)&255,green=(c>>>8)&255,blue=c&255;\n                lum[k]=(red+green+blue)/3;\n                if(k==2&&red>100&&green>55&&red>green*1.08&&green>blue*1.15)gold++;
               }
               if(!valid)continue;
               int e=0;for(int k=0;k<4;k++)e=Math.max(e,Math.abs(lum[k+1]-lum[k]));
@@ -60,7 +60,7 @@ final class WheelCalibrator {
             }
             if(n<angles*.72)continue;
             Arrays.sort(edge,0,n);
-            double score=edge[(int)(n*.72)]*.72+(sum/n)*.28;
+            double goldFraction=(double)gold/n;\n            double score=edge[(int)(n*.72)]*.55+(sum/n)*.20+goldFraction*45.0;
             if(best==null||score>best.score)best=new Geometry(x0,y0,rad,vs,score);
           }
     return best;
