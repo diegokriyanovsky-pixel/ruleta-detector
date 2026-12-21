@@ -54,7 +54,7 @@ public class CaptureService extends Service {
       width=dm.widthPixels;height=dm.heightPixels;dpi=dm.densityDpi;
       cx=width*intent.getDoubleExtra("centerX",50)/100.0;cy=height*intent.getDoubleExtra("centerY",50)/100.0;
       outer=width*intent.getDoubleExtra("outerRadius",35)/100.0;
-      ballBand=intent.getDoubleExtra("ballBand",94)/100.0;wheelBand=intent.getDoubleExtra("wheelBand",78)/100.0;
+      ballBand=intent.getDoubleExtra("ballBand",76)/100.0;wheelBand=intent.getDoubleExtra("wheelBand",94)/100.0;
       reader=ImageReader.newInstance(width,height,android.graphics.PixelFormat.RGBA_8888,3);
       projection=((MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE)).getMediaProjection(result,data);
       projection.registerCallback(new MediaProjection.Callback(){@Override public void onStop(){stopSelf();}},handler);
