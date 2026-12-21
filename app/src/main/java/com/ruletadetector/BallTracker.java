@@ -29,8 +29,9 @@ final class BallTracker {
   private static Result detectSource(PixelSource now,PixelSource before,int width,int height,double cx,double cy,double radius,double tolerance,double previous) {
     if(width<=0||height<=0||radius<=0||tolerance<3||!finite(cx)||!finite(cy)||!finite(radius)||!finite(tolerance))return null;
     final int angles=720;
-    // Keep radial sampling near one pixel even when the search band is widened.
-    final int radial=Math.max(33,Math.min(241,(int)Math.ceil((2.0*tolerance)/1.2)+1));
+    // Keep radial samples close to one pixel apart. Oversampling creates artificially
+    // wide connected components that are then rejected as non-compact.
+    final int radial=Math.max(17,Math.min(241,(int)Math.ceil((2.0*tolerance)/1.2)+1));
     boolean[][] hit=new boolean[angles][radial];
     int[][] lum=new int[angles][radial];
     for(int a=0;a<angles;a++){
