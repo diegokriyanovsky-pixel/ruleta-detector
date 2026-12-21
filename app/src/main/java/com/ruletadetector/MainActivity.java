@@ -128,10 +128,10 @@ public class MainActivity extends Activity {
     String forecast="Sin datos suficientes";
     if(trackingValid&&betClockRunning&&!Double.isNaN(rel)&&betMillisRemaining>0){
       double t=betMillisRemaining/1000.0;
-      double relativeAccel=ballAccel-wheelAccel;
+      double relativeAccel=Math.max(-40,Math.min(40,ballAccel-wheelAccel));
       double projected=normalize(rel+(ballRpm-wheelRpm)*6.0*t+0.5*relativeAccel*6.0*t*t);
       int pi=((int)Math.round(projected/360.0*37))%37;
-      forecast="CENTRO: "+EUROPEAN[pi]+" | VECINOS: "+EUROPEAN[(pi+36)%37]+", "+EUROPEAN[(pi+35)%37]+" · "+EUROPEAN[(pi+1)%37]+", "+EUROPEAN[(pi+2)%37]+" (estimación experimental)";
+      forecast="CENTRO: "+EUROPEAN[pi]+" | VECINOS: "+EUROPEAN[(pi+36)%37]+", "+EUROPEAN[(pi+35)%37]+" · "+EUROPEAN[(pi+1)%37]+", "+EUROPEAN[(pi+2)%37]+" (estimación angular experimental; no confirma el bolsillo de caída)";
     }
     return String.format(Locale.US,
       "Fotogramas: %d\\nBola: %s | %.1f RPM · %s\\nDesaceleración bola: %.1f RPM/s\\nCero verde: %s | %.1f RPM · %s\\nDesaceleración rueda: %.1f RPM/s\\nVelocidad angular relativa: %.1f RPM\\nÁngulo relativo a referencia: %s\\nReferencia de bolsillo: %s\\nSeguimiento: %s | confianza visual: %.0f%%\\nPredicción de caída: %s\\n\\nCentro: %.0f%%, %.0f%% · Radio: %.0f%%",
