@@ -314,9 +314,9 @@ public class MainActivity extends Activity {
     @Override protected void onDraw(Canvas c){
       super.onDraw(c);
       double centerX=getWidth()*val(cx,50)/100.0,centerY=getHeight()*val(cy,50)/100.0;
-      double outerRadius=getWidth()*val(rad,35)/100.0;
-      double ballRadius=outerRadius*val(ballBand,94)/100.0;
-      double wheelRadius=outerRadius*val(wheelBand,78)/100.0;
+      double outerRadius=getWidth()*val(rad,38)/100.0;
+      double ballRadius=outerRadius*val(ballBand,76)/100.0;
+      double wheelRadius=outerRadius*val(wheelBand,94)/100.0;
       p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2f);p.setColor(0x66FFD54F);
       c.drawCircle((float)centerX,(float)centerY,(float)ballRadius,p);
       p.setColor(0x5580CBC4);p.setStrokeWidth(2f);
