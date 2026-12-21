@@ -150,7 +150,7 @@ public class MainActivity extends Activity {
     new Thread(()->{
       MediaMetadataRetriever retriever=new MediaMetadataRetriever();
       Bitmap previous=null;
-      int total=0,ballHits=0,wheelHits=0,sceneCuts=0;
+      int total=0,ballHits=0,wheelHits=0,sceneCuts=0,ballMisses=0,wheelMisses=0;
       double confidenceSum=0,lastBallVideo=Double.NaN,lastWheelVideo=Double.NaN;
       double ballVideoRpm=0,wheelVideoRpm=0;
       long lastBallUs=0,lastWheelUs=0,durationUs=0;
@@ -173,9 +173,11 @@ public class MainActivity extends Activity {
           else{
             double ba=Double.NaN,wa=Double.NaN;
             BallTracker.Result br=BallTracker.detect(frame,previous,ox,oy,outerRadius*val(ballBand,76)/100.0,Math.max(3,outerRadius*.018),lastBallVideo);
-            if(br!=null){ba=br.angle;ballHits++;confidenceSum+=br.confidence;}
+            if(br!=null){ba=br.angle;ballHits++;confidenceSum+=br.confidence;ballMisses=0;}
+            else if(++ballMisses>=3){lastBallVideo=Double.NaN;lastBallUs=0;ballVideoRpm=0;}
             wa=videoGreenPeak(frame,ox,oy,outerRadius*val(wheelBand,94)/100.0,Math.max(3,outerRadius*.035),lastWheelVideo);
-            if(!Double.isNaN(wa))wheelHits++;
+            if(!Double.isNaN(wa)){wheelHits++;wheelMisses=0;}
+            else if(++wheelMisses>=3){lastWheelVideo=Double.NaN;lastWheelUs=0;wheelVideoRpm=0;}
             if(!Double.isNaN(ba)){if(lastBallUs>0&&!Double.isNaN(lastBallVideo)){double dt=(us-lastBallUs)/1e6;ballVideoRpm=videoRpm(lastBallVideo,ba,dt,ballVideoRpm);}lastBallVideo=ba;lastBallUs=us;}
             if(!Double.isNaN(wa)){if(lastWheelUs>0&&!Double.isNaN(lastWheelVideo)){double dt=(us-lastWheelUs)/1e6;wheelVideoRpm=videoRpm(lastWheelVideo,wa,dt,wheelVideoRpm);}lastWheelVideo=wa;lastWheelUs=us;}
           }
@@ -239,7 +241,8 @@ public class MainActivity extends Activity {
   }
   private double videoRpm(double prev,double curr,double dt,double smooth){
     if(dt<=0)return smooth;double d=curr-prev;while(d>Math.PI)d-=2*Math.PI;while(d< -Math.PI)d+=2*Math.PI;
-    double rpm=d/(dt/1000.0)*60/(2*Math.PI);if(Math.abs(rpm)>300)return smooth;return smooth==0?rpm:smooth*.65+rpm*.35;
+    // dt is supplied in seconds by the video timestamp delta.
+    double rpm=d/dt*60/(2*Math.PI);if(Math.abs(rpm)>300)return smooth;return smooth==0?rpm:smooth*.65+rpm*.35;
   }
 
   private void startBetClock(){
