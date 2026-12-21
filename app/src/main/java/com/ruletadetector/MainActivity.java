@@ -181,12 +181,12 @@ public class MainActivity extends Activity {
           previous=frame.copy(Bitmap.Config.ARGB_8888,false);
           frame.recycle();
         }
-        final int frames=total,bh=ballHits,wh=wheelHits,cuts=sceneCuts;
+        final int frames=total,bh=ballHits,wh=wheelHits,cuts=sceneCuts;final long durationSeconds=durationUs/1000000L;
         final double avg=ballHits==0?0:confidenceSum/ballHits,brpm=ballVideoRpm,wrpm=wheelVideoRpm;
         runOnUiThread(()->{
           state.setText("Estado: análisis de video finalizado");
           String result=String.format(Locale.US,"PRUEBA DE VIDEO (%d s)\\nFotogramas analizados: %d\\nCambios de escena detectados: %d\\nDetecciones candidatas de bola: %d (%.1f%% de frames)\\nConfianza media del candidato: %.0f%%\\nDetecciones verdes en anillo: %d (%.1f%%)\\nRPM estimadas al final: bola %.1f | rueda %.1f\\n\\nIMPORTANTE: son detecciones heurísticas; los porcentajes no certifican que el objeto sea la bola ni que el verde sea el cero. Los cambios de plano invalidan la calibración fija. Revisá centro y radio para el tramo de video que quieras probar.",
-            durationUs/1000000L,frames,cuts,bh,frames==0?0:100.0*bh/frames,avg*100,wh,frames==0?0:100.0*wh/frames,brpm,wrpm);
+            durationSeconds,frames,cuts,bh,frames==0?0:100.0*bh/frames,avg*100,wh,frames==0?0:100.0*wh/frames,brpm,wrpm);
           metrics.setText(result);latestReport=result;updateHud(result);
         });
       }catch(Exception e){runOnUiThread(()->state.setText("Error al analizar video: "+e.getMessage()));}
