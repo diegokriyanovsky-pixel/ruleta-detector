@@ -49,18 +49,23 @@ final class WheelCalibrator {
             int n=0,gold=0;double sum=0;
             for(int a=0;a<angles;a++) {
               double t=2*Math.PI*a/angles,co=Math.cos(t),si=Math.sin(t);
-              int[] lum=new int[5];boolean valid=true;
+              boolean valid=true;
+              int previousLum=0,maxEdge=0;
               for(int k=0;k<5;k++){
                 int x=(int)Math.round(x0+co*rad*scales[k]);
                 int y=(int)Math.round(y0+si*ry*scales[k]);
                 if(x<1||y<1||x>=w-1||y>=h-1){valid=false;break;}
-                int c=p.get(x,y),red=(c>>>16)&255,green=(c>>>8)&255,blue=c&255;
-                lum[k]=(red+green+blue)/3;
-                if(k==2&&red>100&&green>55&&red>green*1.08&&green>blue*1.15)gold++;
+                int color=p.get(x,y),red=(color>>>16)&255,green=(color>>>8)&255,blue=color&255;
+                int lum=(red+green+blue)/3;
+                if(k==2){
+                  centerLum=lum;
+                  if(red>100&&green>55&&red>green*1.08&&green>blue*1.15)gold++;
+                }
+                if(k>0)maxEdge=Math.max(maxEdge,Math.abs(lum-previousLum));
+                previousLum=lum;
               }
               if(!valid)continue;
-              int e=0;for(int k=0;k<4;k++)e=Math.max(e,Math.abs(lum[k+1]-lum[k]));
-              edge[n++]=e;sum+=e;
+              edge[n++]=maxEdge;sum+=maxEdge;
             }
             if(n<angles*.72)continue;
             Arrays.sort(edge,0,n);
