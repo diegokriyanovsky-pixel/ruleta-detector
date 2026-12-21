@@ -58,13 +58,13 @@ public class MainActivity extends Activity {
   private void ui(){
     ScrollView sc=new ScrollView(this);LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(22,24,22,24);root.setBackgroundColor(Color.rgb(12,18,27));sc.addView(root);
     TextView h=new TextView(this);h.setText("RULETA TRACKER · EXPERIMENTAL");h.setTextSize(23);h.setTextColor(Color.WHITE);h.setGravity(Gravity.CENTER);root.addView(h);
-    TextView desc=new TextView(this);desc.setText("Prototipo experimental para Roulette 3 - Macao de Pragmatic Play. Seguimiento visual de bola en desarrollo; requiere calibración y pruebas reales.");desc.setTextColor(Color.LTGRAY);desc.setPadding(0,12,0,14);root.addView(desc);
-    cx=field(root,"Centro X (% ancho)","50");cy=field(root,"Centro Y (% alto)","50");rad=field(root,"Radio exterior (% ancho)","38");
-    ballBand=field(root,"Anillo de bola (% del radio)","76");wheelBand=field(root,"Anillo de rueda (% del radio)","94");
+    TextView desc=new TextView(this);desc.setText("Prototipo experimental para Roulette 3 - Macao de Pragmatic Play. Valores iniciales ajustados a la toma ampliada de la rueda (centro X 50%, Y 28%, radio 29%); si cambia el zoom o la cámara, hay que recalibrar.");desc.setTextColor(Color.LTGRAY);desc.setPadding(0,12,0,14);root.addView(desc);
+    cx=field(root,"Centro X (% ancho)","50");cy=field(root,"Centro Y (% alto)","28");rad=field(root,"Radio exterior (% ancho)","29");
+    ballBand=field(root,"Anillo de bola (% del radio)","100");wheelBand=field(root,"Anillo de rueda (% del radio)","83");
     zeroAngle=field(root,"Ángulo del bolsillo CERO (grados)","0");
     dropFactor=field(root,"Factor experimental de desaceleración (0,90 a 0,999)","0.985");
     Button calibrate=new Button(this);calibrate.setText("MOSTRAR AYUDA DE CALIBRACIÓN");root.addView(calibrate);
-    calibrate.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Calibración").setMessage("1. Usá una mesa europea de un solo cero. 2. Ajustá centro X/Y al centro de la rueda. 3. Ajustá radio exterior hasta coincidir con la pista. 4. Configurá los anillos sobre la trayectoria visible de bola y marcadores de rueda. 5. Poné el ángulo del centro del bolsillo 0 respecto del eje horizontal. La imagen debe permanecer quieta y sin zoom. La detección visual todavía necesita validación en distintas mesas.").setPositiveButton("OK",null).show());
+    calibrate.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Calibración").setMessage("1. Usá una mesa europea de un solo cero. 2. Ajustá centro X/Y al centro geométrico de la rueda. 3. Ajustá radio exterior al radio horizontal de la pista. 4. Ajustá anillo de bola al carril donde se ve la bola (valor inicial 100%). 5. Ajustá anillo de rueda al recorrido del bolsillo verde (valor inicial 83%). 6. Configurá el ángulo del cero. Recalibrá cuando la transmisión cambie el zoom o el encuadre.").setPositiveButton("OK",null).show());
     Button go=new Button(this);go.setText("INICIAR CAPTURA EN VIVO");root.addView(go);go.setOnClickListener(v->requestCapture());
     Button video=new Button(this);video.setText("PROBAR CON UN VIDEO");root.addView(video);video.setOnClickListener(v->pickVideo());
     Button bet=new Button(this);bet.setText("INICIAR CONTADOR DE APUESTAS (10 S)");root.addView(bet);bet.setOnClickListener(v->startBetClock());
@@ -148,7 +148,7 @@ public class MainActivity extends Activity {
       frames,angle(ballAngle),ballRpm,direction(ballRpm),ballAccel,angle(wheelAngle),wheelRpm,direction(wheelRpm),wheelAccel,ballRpm-wheelRpm,
       Double.isNaN(rel)?"sin lectura":String.format(Locale.US,"%.1f°",rel),number,
       trackingValid?"objeto luminoso seguido (no confirmado como bola)":"sin seguimiento fiable",
-      ballConfidence*100,forecast,val(cx,50),val(cy,50),val(rad,38));
+      ballConfidence*100,forecast,val(cx,50),val(cy,28),val(rad,29));
   }
 
   private void pickVideo(){
@@ -168,7 +168,7 @@ public class MainActivity extends Activity {
         retriever.setDataSource(this,uri);
         String dur=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
         durationUs=(dur==null?0:Long.parseLong(dur))*1000L;
-        double centerX=val(cx,50),centerY=val(cy,50),radius=val(rad,38);
+        double centerX=val(cx,50),centerY=val(cy,28),radius=val(rad,29);
         double ox=0,oy=0,outerRadius=0;
         int[] prevSig=null;
         for(long us=0;us<durationUs;us+=100000L){
@@ -182,10 +182,10 @@ public class MainActivity extends Activity {
           if(cut){sceneCuts++;lastBallVideo=Double.NaN;lastWheelVideo=Double.NaN;lastBallUs=0;lastWheelUs=0;ballVideoRpm=0;wheelVideoRpm=0;}
           else{
             double ba=Double.NaN,wa=Double.NaN;
-            BallTracker.Result br=BallTracker.detect(frame,previous,ox,oy,outerRadius*val(ballBand,76)/100.0,Math.max(3,outerRadius*.018),lastBallVideo);
+            BallTracker.Result br=BallTracker.detect(frame,previous,ox,oy,outerRadius*val(ballBand,100)/100.0,Math.max(3,outerRadius*.018),lastBallVideo);
             if(br!=null){ba=br.angle;ballHits++;confidenceSum+=br.confidence;ballMisses=0;}
             else if(++ballMisses>=3){lastBallVideo=Double.NaN;lastBallUs=0;ballVideoRpm=0;}
-            wa=videoGreenPeak(frame,ox,oy,outerRadius*val(wheelBand,94)/100.0,Math.max(3,outerRadius*.035),lastWheelVideo);
+            wa=videoGreenPeak(frame,ox,oy,outerRadius*val(wheelBand,83)/100.0,Math.max(3,outerRadius*.035),lastWheelVideo);
             if(!Double.isNaN(wa)){wheelHits++;wheelMisses=0;}
             else if(++wheelMisses>=3){lastWheelVideo=Double.NaN;lastWheelUs=0;wheelVideoRpm=0;}
             if(!Double.isNaN(ba)){if(lastBallUs>0&&!Double.isNaN(lastBallVideo)){double dt=(us-lastBallUs)/1e6;ballVideoRpm=videoRpm(lastBallVideo,ba,dt,ballVideoRpm);}lastBallVideo=ba;lastBallUs=us;}
@@ -329,8 +329,8 @@ public class MainActivity extends Activity {
       super.onDraw(c);
       double centerX=getWidth()*val(cx,50)/100.0,centerY=getHeight()*val(cy,50)/100.0;
       double outerRadius=getWidth()*val(rad,38)/100.0;
-      double ballRadius=outerRadius*val(ballBand,76)/100.0;
-      double wheelRadius=outerRadius*val(wheelBand,94)/100.0;
+      double ballRadius=outerRadius*val(ballBand,100)/100.0;
+      double wheelRadius=outerRadius*val(wheelBand,83)/100.0;
       p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2f);p.setColor(0x66FFD54F);
       c.drawCircle((float)centerX,(float)centerY,(float)ballRadius,p);
       p.setColor(0x5580CBC4);p.setStrokeWidth(2f);
