@@ -41,12 +41,9 @@ final class BallTracker {
         int color=now.get(x,y),red=(color>>>16)&255,green=(color>>>8)&255,blue=color&255;
         int bright=(red+green+blue)/3;
         int sat=Math.max(red,Math.max(green,blue))-Math.min(red,Math.min(green,blue));
-        int motion=0;
-        for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){
-          int old=before.get(x+dx,y+dy);
-          int oldLum=(((old>>>16)&255)+((old>>>8)&255)+(old&255))/3;
-          motion=Math.max(motion,Math.abs(bright-oldLum));
-        }
+        int old=before.get(x,y);
+        int oldLum=(((old>>>16)&255)+((old>>>8)&255)+(old&255))/3;
+        int motion=Math.abs(bright-oldLum);
         lum[a][r]=bright+Math.min(70,motion);
         hit[a][r]=bright>=140&&sat<=125&&motion>=8;
       }
