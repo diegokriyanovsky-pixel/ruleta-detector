@@ -95,7 +95,13 @@ public class CaptureService extends Service {
         if(sceneChanged||!calibrationValid){
           lastBall=Double.NaN;lastWheel=Double.NaN;lastBallNs=0;lastWheelNs=0;ballSamples=0;wheelSamples=0;ballRpm=0;wheelRpm=0;ballAccel=0;wheelAccel=0;previousBallRpm=0;previousWheelRpm=0;
         }else{
-          BallTracker.Result ball=BallTracker.detect(bm,previousFrame,cx,cy,outer*ballBand,Math.max(8,outer*.30),lastBall,verticalScale);
+          double expectedBall=Double.NaN;
+          if(lastBallNs>0&&!Double.isNaN(lastBall)){
+            double dt=(now-lastBallNs)/1e9;
+            double projected=lastBall+ballRpm*6.0*Math.max(0,Math.min(0.25,dt))*Math.PI/180.0;
+            expectedBall=Math.atan2(Math.sin(projected),Math.cos(projected));
+          }
+          BallTracker.Result ball=BallTracker.detect(bm,previousFrame,cx,cy,outer*ballBand,Math.max(8,outer*.30),lastBall,verticalScale,expectedBall);
           if(ball!=null){ba=ball.angle;ballConfidence=ball.confidence;}
           wa=greenPeak(bm,cx,cy,outer*wheelBand,Math.max(3,outer*.035),lastWheel,verticalScale);
           if(!Double.isNaN(ba)){
