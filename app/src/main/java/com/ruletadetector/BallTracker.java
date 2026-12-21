@@ -18,6 +18,10 @@ final class BallTracker {
     boolean[][] hit=new boolean[angles][radial];
     int[][] lum=new int[angles][radial];
     boolean useMotion=prior!=null&&prior.getWidth()==b.getWidth()&&prior.getHeight()==b.getHeight();
+    // Do not initialize from a single bright frame: stationary reflections can
+    // win the first-frame search and then exclude the real ball by angle.
+    // Wait for a prior frame so only newly moving bright objects are candidates.
+    if(!useMotion)return null;
     for(int a=0;a<angles;a++){
       if(finite(previous)&&angularDistance(Math.toRadians(a),previous)>Math.toRadians(70))continue;
       double ar=Math.toRadians(a),co=Math.cos(ar),si=Math.sin(ar);
@@ -61,7 +65,7 @@ final class BallTracker {
       }
       int angularWidth=maxOffset-minOffset+1,radialWidth=maxR-minR+1;
       // Reject long streaks, wheel lettering and broad reflections.
-      if(count<3||count>80||angularWidth>18||radialWidth>12)continue;
+      if(count<3||count>80||angularWidth>18||radialWidth>17)continue;
       double angle=Math.atan2(sy,sx);if(angle<0)angle+=2*Math.PI;
       if(finite(previous)&&angularDistance(angle,previous)>Math.toRadians(70))continue;
       double mean=brightness/count;
