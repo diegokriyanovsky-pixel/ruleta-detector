@@ -124,25 +124,40 @@ public class CaptureService extends Service {
   }
   // Locate the green zero marker using color contrast rather than generic brightness.
   private double greenPeak(Bitmap b,double ox,double oy,double radius,double tolerance,double previous){
-    if(radius<=0)return Double.NaN;
-    int best=-1;double bestScore=0;
-    for(int deg=0;deg<360;deg+=1){
+    if(radius<=0||tolerance<2)return Double.NaN;
+    // Score actual green pixels in a narrow radial band. Averaging the whole
+    // circumference hid the small moving zero marker and favored green UI.
+    double[] score=new double[360];int[] hits=new int[360];
+    for(int deg=0;deg<360;deg++){
       if(!Double.isNaN(previous)){
         double delta=Math.abs(Math.atan2(Math.sin(Math.toRadians(deg)-previous),Math.cos(Math.toRadians(deg)-previous)));
         if(delta>Math.toRadians(85))continue;
       }
-      double a=Math.toRadians(deg),score=0;int n=0;
-      for(double rr=radius-tolerance;rr<=radius+tolerance;rr+=Math.max(1,tolerance/3)){
-        int x=(int)Math.round(ox+Math.cos(a)*rr),y=(int)Math.round(oy+Math.sin(a)*rr);
-        if(x<1||y<1||x>=b.getWidth()-1||y>=b.getHeight()-1)continue;
+      double a=Math.toRadians(deg),co=Math.cos(a),si=Math.sin(a);
+      for(double rr=radius-tolerance;rr<=radius+tolerance;rr+=Math.max(1,tolerance/5)){
+        int x=(int)Math.round(ox+co*rr),y=(int)Math.round(oy+si*rr);
+        if(x<2||y<2||x>=b.getWidth()-2||y>=b.getHeight()-2)continue;
+        int localBest=0;
         for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){
-          int color=b.getPixel(x+dx,y+dy),red=Color.red(color),green=Color.green(color),blue=Color.blue(color);
-          score+=Math.max(0,green-Math.max(red,blue))+Math.max(0,green-90)*0.15;n++;
+          int c=b.getPixel(x+dx,y+dy),r=Color.red(c),g=Color.green(c),bl=Color.blue(c);
+          int excess=g-Math.max(r,bl);
+          if(g>=105&&excess>=28)localBest=Math.max(localBest,excess);
         }
+        if(localBest>0){score[deg]+=localBest;hits[deg]++;}
       }
-      if(n>0){score/=n;if(score>bestScore){bestScore=score;best=deg;}}
+      if(hits[deg]>0)score[deg]/=hits[deg];
     }
-    return best<0||bestScore<13?Double.NaN:Math.toRadians(best);
+    int best=-1;double bestScore=0;
+    for(int deg=0;deg<360;deg++){
+      // A real marker occupies several adjacent angular samples, not one pixel.
+      int neighbors=0;double cluster=0;
+      for(int d=-2;d<=2;d++){int a=(deg+d+360)%360;if(hits[a]>=2){neighbors++;cluster+=score[a];}}
+      if(neighbors>=2&&hits[deg]>=2){
+        double candidate=cluster/neighbors;
+        if(candidate>bestScore){bestScore=candidate;best=deg;}
+      }
+    }
+    return best<0||bestScore<32?Double.NaN:Math.toRadians(best);
   }
   private double peak(Bitmap b,double ox,double oy,double radius,double tolerance,double previous){
     if(radius<=0)return Double.NaN;int best=-1;double bestScore=0;
